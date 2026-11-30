@@ -1,0 +1,944 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Music Box Editor v1.9.12</title><style>
+:root{font-family:system-ui,'Malgun Gothic',sans-serif;color:#24334a;background:#f2f5fa}*{box-sizing:border-box}body{margin:0}.app{height:100dvh;display:flex;flex-direction:column}.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px;background:white;border-bottom:1px solid #d9e0ea}.toolbar h1{font-size:17px;margin:0 12px 0 0}.toolbar button,.toolbar input,.toolbar select{border:1px solid #c9d4e2;border-radius:7px;padding:7px;background:#fff;color:#24334a}.toolbar button{cursor:pointer}.toolbar button.active{background:#e0efff;border-color:#4389ce}.toolbar input[type=number]{width:75px}.toolbar input[type=text]{width:150px}.label{font-size:12px;color:#586a80}.board{flex:1;overflow:auto;background:#fff;position:relative;touch-action:pan-x pan-y}.grid{position:relative;width:max-content;display:grid;grid-template-columns:var(--pitch-width,76px) repeat(var(--cols),var(--cell-width,32px));grid-template-rows:var(--cell-height,27px) repeat(31,var(--cell-height,27px))}.playhead{position:absolute;top:0;bottom:0;width:8px;background:rgba(173,155,201,.50);border-radius:3px;z-index:4;pointer-events:none;display:none;transform:translateX(-50%)}.corner,.pitch,.head,.cell{border-right:1px solid #e1e6ed;border-bottom:1px solid #e1e6ed}.corner{position:sticky;top:0;left:0;z-index:5;background:#e7eef7;display:grid;place-items:center;font-size:11px}.head{position:sticky;top:0;z-index:3;background:#eef3f9;text-align:center;font-size:11px;padding-top:7px}.head.selected{background:#ffe3e6;color:#b7223b;font-weight:700}.head{cursor:pointer;user-select:none}.head.bar{border-left:2px solid #6d87a8}.pitch{position:sticky;left:0;z-index:2;background:#f7f9fc;text-align:center;padding-top:4px;font-size:12px;cursor:pointer;user-select:none}.cell{touch-action:pan-x pan-y;cursor:crosshair;display:grid;place-items:center;position:relative;user-select:none}.cell:nth-child(2n){background:#fcfdff}.pitch.sharp{background:#e9edf3}.cell.sharp,.cell.sharp:nth-child(2n){background:#f0f2f6}.cell.selected-range{outline:2px solid rgba(95,110,204,.7);outline-offset:-2px;background-color:rgba(110,126,210,.15)!important}.cell.bar{border-left:2px solid #9db1c9}.dot{height:14px;width:14px;border-radius:50%;z-index:1}.melody{background:#377dc6}.harmony{background:#e39338}.hint{background:#eecb88;opacity:.65;width:10px;height:10px;border-radius:50%}.status{background:white;border-top:1px solid #d9e0ea;padding:6px 12px;font-size:12px;color:#62728a}/* Focus: tools take their own strip, never cover editable notes. */
+.focus .toolbar{position:relative;z-index:6;top:auto;left:auto;right:auto;background:transparent;border:0;box-shadow:none;padding:6px 8px;gap:5px;opacity:1;flex:0 0 auto;max-height:92px;overflow-y:auto}
+.focus .toolbar h1{display:none}
+.focus .toolbar button,.focus .toolbar input,.focus .toolbar select{background:#fff;box-shadow:0 1px 3px #0001;padding:5px 7px}
+.focus .toolbar .label{font-size:11px}
+.focus .board{min-height:0;flex:1;padding:0;overflow:auto}
+
+.focus .status{display:none}
+.focus .pitch{display:flex;align-items:center;justify-content:center;padding-top:0}
+.focus .head{display:flex;align-items:center;justify-content:center;padding-top:0}
+.focus .app{height:100dvh}.menu{position:fixed;z-index:30;display:none;flex-direction:column;gap:3px;padding:7px;border:1px solid #cbd5e1;border-radius:10px;background:white;box-shadow:0 8px 30px #0003}.menu button{padding:8px 14px;text-align:left;border:0;background:white;border-radius:6px;cursor:pointer}.menu button:hover{background:#edf2fb}.cell,.pitch,.head{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.cell.paste-target{box-shadow:inset 0 0 0 2px #63a18c}.toolbar .tempo-preview{font-size:12px;color:#5e6580;font-weight:600}.selection-info{font-size:12px;color:#5e6580}@media(max-width:700px){.toolbar{gap:5px;padding:6px}.toolbar h1{font-size:14px}.toolbar button,.toolbar input,.toolbar select{padding:6px;font-size:12px}.pitch{font-size:11px}}
+
+/* v8 — lavender palette and responsive score labels */
+:root{color:#50475f;background:#f7f4fb}
+.toolbar{background:#faf8fd;border-bottom-color:#e5deee;box-shadow:0 2px 9px #69587b0c}
+.toolbar button,.toolbar input,.toolbar select{background:#fff;border-color:#d8cde5;color:#554b67}
+.toolbar button:hover,.menu button:hover{background:#f0eafa}
+.toolbar button.active{background:#e8def5;border-color:#ac96cd;color:#514269}
+.label,.toolbar .tempo-preview,.selection-info{color:#796b8a}
+.board{background:#fff}
+.corner{background:#eae3f3;color:#625576}
+.head{background:#f1ecf8;color:#675a79;font-size:var(--head-font,11px);padding-top:0;display:flex;align-items:center;justify-content:center}
+.head.selected{background:#e6d9f3;color:#654e83}
+.head.bar{border-left-color:#a38dbb}
+.pitch{background:#f8f5fc;color:#625672;font-size:var(--pitch-font,12px);padding-top:0;display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden}
+.pitch.sharp{background:#ebe9f0}
+.cell:nth-child(2n){background:#fdfcff}
+.cell.sharp,.cell.sharp:nth-child(2n){background:#f0f1f4}
+.cell.selected-range{outline-color:rgba(150,121,192,.8);background-color:rgba(190,164,219,.23)!important}
+.cell.bar{border-left-color:#c2b5d2}
+.melody{background:#80b8e8}.harmony{background:#f2b48d}
+.hint{background:#dfc494}
+.status{display:none;background:#faf8fd;border-top-color:#e5deee;color:#82768e}
+.menu{background:#fff;border-color:#d8cde5;box-shadow:0 10px 32px #6c547b30}
+.menu button{color:#554b67}
+.toast{position:fixed;bottom:18px;left:50%;transform:translate(-50%,10px);background:rgba(77,63,94,.91);color:white;padding:9px 16px;border-radius:10px;box-shadow:0 7px 24px #46334c35;z-index:50;font-size:12px;max-width:min(90vw,650px);pointer-events:none;opacity:0;transition:opacity .18s,transform .18s}
+.toast.visible{opacity:1;transform:translate(-50%,0)}
+.focus .toolbar{background:#f7f4fb;border-bottom:1px solid #e5deee;max-height:120px}
+.focus .toolbar button,.focus .toolbar input,.focus .toolbar select{background:#fff;box-shadow:0 1px 3px #65577914}
+
+/* v9: chord timeline and measure note labels */
+.chord-label{position:sticky;left:0;z-index:5;background:#eae3f3;color:#625576;display:grid;place-items:center;font-size:var(--pitch-font,12px);border-right:1px solid #e1d8ec;border-bottom:1px solid #e1d8ec}
+.chord-cell{position:relative;cursor:pointer;border-right:1px solid #e4ddec;border-bottom:1px solid #e4ddec;background:#faf8fd;display:flex;align-items:center;justify-content:center;font-size:var(--head-font,11px);font-weight:650;color:#5b4d73;user-select:none}
+.chord-cell.major,.chord-cell.minor{background:#faf8fd}.chord-cell.bar{border-left:2px solid #a38dbb}.chord-cell.chord-start{box-shadow:inset 3px 0 #b09cc9}
+.chord-cell:hover{filter:brightness(.96)}
+.measure-note{position:absolute;top:50%;left:3px;transform:translateY(-50%);font-size:var(--measure-font,9px);color:rgba(102,88,121,.36);pointer-events:none;white-space:nowrap;line-height:1}
+.cell .dot,.cell .hint{position:relative;z-index:1}.chord-cell span{pointer-events:none}
+.chord-panel{position:fixed;z-index:40;display:none;min-width:280px;max-width:min(95vw,410px);max-height:min(75vh,550px);overflow:auto;background:#fff;border:1px solid #d8cde5;border-radius:13px;padding:13px;box-shadow:0 12px 38px #6c547b38;color:#554b67}
+.chord-panel .chord-options{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0}
+.chord-panel button,.chord-panel select{border:1px solid #d8cde5;background:#faf8fd;border-radius:7px;padding:7px;color:#554b67;cursor:pointer}
+.chord-panel button:disabled{opacity:.35}.chord-panel .chord-options button.major,.chord-panel .chord-options button.minor{background:#faf8fd}
+.chord-panel .chord-options button.compatible{border-color:#8f72b8;box-shadow:inset 0 0 0 1px #8f72b8}
+.chord-panel .panel-row{display:flex;gap:8px;align-items:center;justify-content:space-between}.chord-panel small{color:#7e718e}
+
+/* v11: resizable score navigator and fullscreen-safe chord picker */
+.focus .board{flex:none!important;height:var(--edit-share,76%);min-height:90px}
+.focus .overview{flex:1 1 0!important;min-height:80px}
+.splitter{display:none;flex:0 0 12px;background:#e5ddef;cursor:row-resize;touch-action:none;align-items:center;justify-content:center;border-top:1px solid #c9b9dd;border-bottom:1px solid #c9b9dd;user-select:none}
+.focus .splitter{display:flex}
+.splitter:after{content:'•••';color:#8e7aa8;font-size:15px;letter-spacing:5px;line-height:5px;transform:rotate(90deg)}
+.focus .chord-panel{position:fixed;z-index:1000}
+/* v10: focused score overview navigator */
+.focus .board{flex:2 1 0;min-height:0}
+.overview{display:none;background:#f7f4fb;border-top:2px solid #d6c9e8;padding:9px 12px 12px;min-height:0;flex:1 1 0;flex-direction:column;gap:6px}
+.focus .overview{display:flex}
+.overview-top{display:flex;align-items:center;justify-content:space-between;color:#655477;font-size:12px;flex:0 0 auto}
+.overview-top strong{font-size:13px}
+.overview-map{flex:1;min-height:0;position:relative;border:1px solid #d6c9e8;border-radius:8px;background:white;overflow:hidden;cursor:crosshair;touch-action:none}
+.overview-map canvas{width:100%;height:100%;display:block}
+.overview-viewport{position:absolute;top:0;bottom:0;border:2px solid #866bb3;background:rgba(164,141,206,.17);border-radius:5px;cursor:grab;touch-action:none;box-shadow:0 0 0 1px #fff9 inset}
+.overview-viewport:active{cursor:grabbing}
+.chord-panel{left:50%;top:50%;transform:translate(-50%,-50%);width:min(94vw,520px);max-width:520px;max-height:82vh}
+.chord-panel .chord-options{grid-template-columns:repeat(4,minmax(0,1fr))}
+.chord-panel .chord-options button{padding:9px 4px;text-align:center}
+.chord-panel .chord-options button:hover{background:#eee8f7}
+.chord-panel .chord-options button.compatible{background:#f1eaf9}
+.chord-panel .chord-options button.muted{opacity:.6}
+.chord-panel .chord-options button .small-note{display:block;font-size:10px;font-weight:400;margin-top:3px;color:#82768e}
+.chord-panel .chord-options button .small-note{pointer-events:none}
+.chord-panel .chord-options button{font-weight:650}
+.chord-panel .panel-explain{font-size:12px;color:#756783;line-height:1.55}
+
+/* v16: single lightweight selection overlay; keep notes and gridlines visible */
+.selection-overlay{position:absolute;z-index:1;pointer-events:none;display:none;border:2px solid #9B83C6;background:rgba(178,154,220,.10);border-radius:3px;box-sizing:border-box}
+.cell.selected-range{outline:none!important;background-color:inherit!important}
+#hintLegend{color:#C3A13B!important}
+/* v1.7.1: same pastel yellow as the score suggestions */
+.legend-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#F5E8A8;border:1px solid #E7D88F;vertical-align:middle;margin-right:5px}
+/* v12: separate harmony suggestion sources and repeated-pitch warning */
+.dot.consecutive{background:#ed5967!important;box-shadow:0 0 0 1px #c82d43;}
+.hint-basic{background:#e9c989;opacity:.75}
+.hint-expanded{background:#a7c9a9;opacity:.82;border:1px solid #7eaa83}
+.hint-both{background:#c4a6db;opacity:.84;box-shadow:0 0 0 1px #a584c1}
+.hint{pointer-events:none}
+
+/* v13: unified soft suggestions, zoom, and 2D overview viewport */
+.hint,.hint-basic,.hint-expanded,.hint-both{background:#dfc99f!important;opacity:.78!important;border:1px solid #d2b783!important;box-shadow:none!important;width:9px;height:9px}
+#hintLegend{color:#a68c65!important;font-size:11px}
+.head{font-weight:600;color:#8875a2;justify-content:flex-start;padding-left:3px}
+.head:not(.bar){color:transparent}
+.overview-viewport{top:auto;bottom:auto;min-height:5px;min-width:5px}
+#zoom{min-width:76px}
+
+/* v15: responsive chord updates, diagonal correction, centered chord labels */
+.hint,.hint-basic,.hint-expanded,.hint-both{background:#F5E8A8!important;border:1px solid #E7D88F!important;opacity:.88!important;width:9px;height:9px}
+#hintLegend{color:#9B864B!important;text-shadow:none}#hintLegend .legend-dot{background:#F5E8A8!important;border-color:#E7D88F!important}
+.corner{position:sticky;top:0;left:0;z-index:7;cursor:pointer;background:linear-gradient(45deg,#eee7f6 49.3%,#b8a6cf 49.7%,#b8a6cf 50.3%,#eee7f6 50.7%);font-size:var(--pitch-font,11px)}
+.corner .corner-code{position:absolute;right:5px;top:2px;font-size:.9em}
+.corner .corner-pitch{position:absolute;left:4px;bottom:2px;font-size:.9em}
+.chord-cell{position:sticky;top:0;z-index:5;min-width:0}
+.chord-cell.bar{border-left:2px solid #a38dbb}
+.chord-cell .bar-number{position:absolute;top:1px;left:3px;font-size:var(--measure-font,9px);color:#8a79a3;font-weight:500;pointer-events:none}
+.chord-cell .chord-name{position:absolute;left:3px;top:50%;transform:translateY(-50%);white-space:nowrap;font-weight:700;font-size:var(--head-font,11px);pointer-events:none}
+.chord-cell.chord-start{box-shadow:inset 3px 0 #b09cc9}
+.cell .dot{width:14px;height:14px}
+.focus .menu{z-index:1100}
+/* v1.7.1: draggable seek handle, independent from rectangular note selection */
+.playhead-handle{position:absolute;top:1px;width:24px;height:22px;transform:translateX(-50%);z-index:9;display:none;align-items:center;justify-content:center;border:1px solid #7d64aa;border-radius:7px;background:#a18bc5;color:white;cursor:ew-resize;touch-action:none;user-select:none;box-shadow:0 1px 5px #6e5b9340}
+.playhead-handle::after{content:'↔';font-size:15px;line-height:1}
+.playhead-handle.dragging{background:#8465b3}
+/* v1.8.0 preset controls and fullscreen context menu */
+#presetSelect{max-width:150px;min-width:95px;background:#f8f3ff}
+.focus #presetSelect{max-width:125px}
+.menu{max-height:calc(100dvh - 16px);overflow:auto}
+
+/* v1.8.4: persistent video-style playback scrubber below the score */
+.transport{display:flex;align-items:center;gap:10px;padding:7px 12px;background:#faf7ff;border-top:1px solid #ded3ed;border-bottom:1px solid #ded3ed;min-height:43px;flex-shrink:0}
+.transport-label,.transport #timelinePosition{white-space:nowrap;font-size:12px;color:#75638d}
+.transport input[type=range]{flex:1;min-width:40px;accent-color:#9477c1;cursor:pointer;touch-action:pan-x}
+.transport button{white-space:nowrap;border:1px solid #cdbce5;background:white;color:#6d558b;border-radius:7px;padding:5px 9px;cursor:pointer;font-size:12px}
+@media(max-width:600px){.transport{gap:6px;padding:6px}.transport-label{display:none}.transport button{font-size:11px;padding:5px}}
+/* v1.8.1: compact two-row toolbar and accessible popovers */
+.compact-toolbar{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:5px;padding:6px 10px;flex-wrap:nowrap}
+.toolbar-primary,.toolbar-secondary{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:32px}
+.toolbar-primary h1{font-size:15px;white-space:nowrap;margin-right:6px}.toolbar-primary h1 small{font-size:10px;opacity:.65;font-weight:500}
+.compact-toolbar button,.compact-toolbar select,.compact-toolbar input{padding:5px 7px;font-size:12px}
+.compact-toolbar #presetSelect{min-width:100px;max-width:165px}.compact-toolbar #bpm{width:65px}
+.inline-setting{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:#695b79;white-space:nowrap}
+.toolbar-primary #full{margin-left:auto}.toolbar-secondary #settingsToggle{margin-left:auto}
+.toolbar-popover{position:absolute;top:100%;right:8px;z-index:25;background:#fff;border:1px solid #d8cde5;box-shadow:0 8px 30px #0002;border-radius:10px;padding:12px;display:flex;flex-direction:column;align-items:stretch;gap:10px;min-width:230px;max-width:min(340px,95vw)}
+.toolbar-popover[hidden]{display:none!important}.toolbar-popover label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px}.toolbar-popover input{max-width:155px}.toolbar-popover button{text-align:left}.settings-actions{display:flex;gap:8px}.settings-actions button{flex:1}.toolbar-secondary #add{font-weight:700;background:#f0e9fa;border-color:#cbb6e5}.toolbar-secondary #tempoPreview{font-size:12px;color:#756487}.toolbar-popover #meter{max-width:155px}
+.custom-meter-line{display:flex;align-items:center;gap:8px}.custom-meter-line input{width:65px}.custom-meter-line select{width:65px}
+.focus .compact-toolbar{max-height:none;overflow:visible;padding:5px 8px}.focus .toolbar-primary h1{display:none}.focus .toolbar-popover{z-index:1000}
+@media(max-width:650px){.toolbar-primary #full{margin-left:0}.toolbar-secondary #settingsToggle{margin-left:0}}
+
+/* v1.9.1: physical strip and offline arrangement helper */
+.arrange-panel{background:#faf7fe;border-top:1px solid #d6c9e8;padding:7px 10px;flex:none}.arrange-panel[hidden],.paper-modal[hidden]{display:none!important}.arrange-controls{display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-size:12px;margin-bottom:6px}.arrange-controls span{color:#796b8a}.arrange-controls button,.paper-header button{background:white;border:1px solid #cdbbdf;border-radius:7px;padding:5px 9px;cursor:pointer;color:#554b67}.arrange-scroll{overflow:auto;max-height:64px}.arrange-row{display:flex;width:max-content;align-items:center}.arrange-row .arrange-label{position:sticky;left:0;background:#eee6f6;z-index:1;min-width:var(--pitch-width,76px);height:37px;display:grid;place-items:center;font-size:11px}.arrange-row input{width:var(--cell-width,32px);min-width:var(--cell-width,32px);height:37px;border:1px solid #ddd3e8;border-radius:0;background:white;padding:2px;text-align:center;font-size:10px;color:#493a60}.arrange-row input:focus{background:#fff5d8;outline:2px solid #c8a56e;z-index:2}.arrange-help{font-size:11px;color:#756787;padding-top:4px}.paper-modal{position:fixed;inset:3vh 2vw;z-index:1100;background:#fff;border:1px solid #d3c5df;box-shadow:0 18px 65px #37264766;border-radius:12px;display:flex;flex-direction:column;overflow:hidden}.paper-header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;background:#f7f1fb}.paper-header span{font-size:12px;color:#756787;margin-right:auto}.paper-scroll{overflow:auto;flex:1;background:#fff}.paper-scroll canvas{display:block}.paper-tip{font-size:12px;color:#6f6480;margin:0;padding:9px 14px;border-top:1px solid #e7ddee}.paper-header strong{font-size:14px}.paper-scale-label{display:flex;align-items:center;gap:5px;font-size:12px;color:#655875}.paper-scale-label input[type=number]{width:65px;padding:5px;border:1px solid #cdbbdf;border-radius:6px;background:white}.paper-scale-label input[type=range]{width:120px;accent-color:#9270b5}.paper-calibrate{display:flex;align-items:center;gap:5px;font-size:12px}.paper-calibrate input{width:65px;padding:5px;border:1px solid #cdbbdf;border-radius:6px}.paper-calibrate button{white-space:nowrap}.paper-scroll{overscroll-behavior:contain}
+/* v1.9.4: stationary pitch ruler while horizontally scrolling */
+.paper-viewport{position:relative;min-height:0;flex:1;overflow:hidden}
+.paper-viewport .paper-scroll{height:100%;width:100%;overflow:auto}
+#paperPitchLabels{position:absolute;top:0;left:0;pointer-events:none;z-index:2;background:transparent}
+/* v1.9.9: cohesive sage paper palette, high-contrast charcoal guide */
+/* v1.9.12: lavender toolbar + sage-blue punch guide */
+.paper-modal{border-color:#d3c5df;box-shadow:0 18px 65px #37264766}
+.paper-header{background:#f8f5fc;border-bottom:1px solid #e7ddee;color:#554b67}
+.paper-header strong{color:#554b67}
+.paper-header span,.paper-scale-label,.paper-calibrate{color:#756787}
+.paper-header button{border-color:#cdbbdf;color:#554b67;background:#fff}
+.paper-header button:hover{background:#f0eaf8;border-color:#ae97c9}
+.paper-scale-label input[type=number],.paper-calibrate input{border-color:#cdbbdf}
+#paperZoomSlider{accent-color:#9270b5}
+.paper-tip{background:#faf8fc;color:#6f6480;border-color:#e7ddee}
+</style></head><body><div class="app" id="app"><div class="toolbar compact-toolbar">
+ <div class="toolbar-primary"><h1>🎼 Music Box <small>v1.9.12</small></h1>
+ <select id="presetSelect" aria-label="편곡 프리셋"></select><button id="presetManage" title="프리셋 관리">⋯</button>
+ <button id="mode" class="active">원음 입력</button><button id="play">▶ 재생</button><button id="stop">⏮ 처음으로</button>
+ <button id="undo" title="실행 취소">↶</button><button id="redo" title="다시 실행">↷</button>
+ <button id="hints">화음 추천 OFF</button><span id="hintLegend" class="label" style="display:none"><span class="legend-dot"></span>추천 화음</span>
+ <button id="arrangeToggle" title="원곡 반주를 계이름으로 입력">♫ 편곡 도우미</button><button id="paperOpen" title="실물 용지 배열로 보기">◉ 오르골 악보 생성</button><button id="full" title="집중 모드">⛶ 집중 모드</button></div>
+ <div class="toolbar-secondary">
+ <button id="add" title="악보 끝에 한 마디 추가">＋ 마디 추가</button>
+ <label class="inline-setting">배율 <select id="zoom" aria-label="악보 배율"><option value="50">50%</option><option value="60">60%</option><option value="70">70%</option><option value="80">80%</option><option value="90">90%</option><option value="100" selected>100%</option><option value="110">110%</option><option value="120">120%</option><option value="130">130%</option><option value="140">140%</option><option value="150">150%</option><option value="160">160%</option><option value="170">170%</option><option value="180">180%</option><option value="190">190%</option><option value="200">200%</option></select></label>
+ <button id="settingsToggle" aria-expanded="false" aria-controls="settingsPanel">⚙ 악보 설정</button>
+ <span id="tempoPreview" class="tempo-preview" title="현재 템포">♩ = 100</span>
+ </div>
+ <div id="settingsPanel" class="toolbar-popover" hidden><strong>⚙ 악보 설정</strong>
+ <label>악보 이름 <input id="title" type="text" value="새 악보"></label>
+ <label>박자표 <select id="meter" aria-label="박자표"><option>2/4</option><option>3/4</option><option selected>4/4</option><option>5/4</option><option>6/8</option><option>7/8</option><option>9/8</option><option>12/8</option><option value="custom">직접 입력…</option></select></label>
+ <label>템포 기준 <select id="beat" aria-label="템포 기준 음표"><option value="4">♩ 4분음표</option><option value="4d">♩. 점4분음표</option><option value="2">𝅗𝅥 2분음표</option><option value="2d">𝅗𝅥. 점2분음표</option><option value="8">♪ 8분음표</option><option value="8d">♪. 점8분음표</option><option value="16">♬ 16분음표</option></select></label>
+ <label>템포 (BPM) <input id="bpm" type="number" min="1" max="400" step="0.1" value="100" aria-label="템포 BPM"></label>
+ <select id="unit" hidden aria-hidden="true"><option value="16">16분음표</option><option value="8">8분음표</option><option value="4">4분음표</option><option value="32">32분음표</option></select>
+ <label>못갖춘마디 <input id="pickup" type="number" min="0" max="128" value="0" title="첫 마디 칸 수"> 칸</label>
+ <div class="settings-actions"><button id="save">저장</button><button id="load">불러오기</button></div>
+ </div>
+ <div id="presetPanel" class="toolbar-popover" hidden><strong>편곡 프리셋 관리</strong><button id="presetNew">+ 새 프리셋</button><button id="presetRename">이름 변경</button><button id="presetDelete">프리셋 삭제</button></div>
+ <div id="customMeterPanel" class="toolbar-popover" hidden><strong>박자표 직접 입력</strong><div class="custom-meter-line"><label>분자 <input id="meterNumerator" type="number" min="1" max="32" value="12"></label><span>/</span><label>분모 <select id="meterDenominator"><option>1</option><option>2</option><option>4</option><option selected>8</option><option>16</option><option>32</option></select></label></div><button id="meterApply">적용</button><button id="meterCancel">취소</button></div>
+ </div><div class="board" id="board"><div class="grid" id="grid"></div></div><section id="arrangePanel" class="arrange-panel" hidden><div class="arrange-controls"><strong>원곡 반주 입력</strong><span>한 칸에 여러 음: 도 미 +솔# · 기본 도=C4 · +/−는 옥타브</span><button id="arrangeRun">오르골 화음 편곡 추천</button><button id="arrangeApply">추천 전체 적용</button><button id="arrangeClear">반주 입력 지우기</button><button id="arrangeClose">닫기</button></div><div class="arrange-scroll" id="arrangeScroll"><div class="arrange-row" id="arrangeRow"></div></div><div class="arrange-help">원곡 반주를 각 시간 칸에 입력하세요. 추천은 노란색으로 표시되며 원음과 기존 화음을 덮어쓰지 않습니다. 이 기능은 오프라인 규칙 기반 편곡이며 실제 AI API는 사용하지 않습니다.</div></section><div class="transport" id="transport"><span class="transport-label">재생 위치</span><input id="timeline" type="range" min="0" max="239" step="1" value="0" aria-label="재생 위치 이동"><span id="timelinePosition">1 / 240칸</span><button id="playFromView" title="현재 화면 왼쪽부터 재생">현재 화면부터 ▶</button></div><div class="splitter" id="splitter" role="separator" aria-label="작업창과 전체 악보창 크기 조절" aria-orientation="horizontal" tabindex="0"></div><section class="overview" id="overview"><div class="overview-top"><strong>전체 악보 · 탐색</strong><span>드래그: 위치 이동 · 휠: 확대/축소</span></div><div class="overview-map" id="overviewMap"><canvas id="overviewCanvas"></canvas><div class="overview-viewport" id="overviewViewport" title="드래그하여 작업 위치 이동"></div></div></section><div class="status" id="status">음 이름을 클릭하면 한글/영문 표기가 바뀝니다. 실제 30음 배열(F3~A6)을 사용합니다. 드래그로 영역 선택, 우클릭으로 편집 메뉴. 아이패드는 길게 누른 뒤 드래그하세요.</div></div><div class="chord-panel" id="chordPanel"><div class="panel-row"><strong id="chordTitle">코드 선택</strong><button id="closeChord">✕</button></div><p style="font-size:12px;margin:7px 0">이 칸부터 적용할 코드를 선택하세요. 현재 마디의 멜로디와 이전 코드를 참고한 추천이 먼저 나옵니다. 원하는 코드가 없다면 전체 코드에서 선택할 수 있어요.</p><div class="panel-row"><label>추천 종류 <select id="chordFilter"><option value="all">전체</option><option value="major">장화음</option><option value="minor">단화음</option></select></label><button id="clearChord">이 위치 코드 삭제</button></div><p class="panel-explain" id="chordExplanation"></p><div class="chord-options" id="chordOptions"></div><button id="showAllChords" type="button">다른 코드도 보기</button><small>코드가 지정되지 않은 앞 구간은 빈칸으로 유지됩니다. 기존 코드는 다음 변경 지점까지 이어집니다.</small></div><div id="paperModal" class="paper-modal" hidden><div class="paper-header"><strong>실물 오르골 펀칭 악보 · 30음</strong><span id="paperInfo"></span><label class="paper-scale-label">배율 <input id="paperZoom" type="number" min="25" max="400" step="1" value="100" aria-label="배율 퍼센트">%</label><input id="paperZoomSlider" type="range" min="25" max="400" step="1" value="100" aria-label="배율 슬라이더" title="1% 단위 조절"><div class="paper-calibrate"><label>화면의 40mm 눈금 실측 <input id="paperMeasured" type="number" min="1" max="200" step="0.1" placeholder="예: 34.5">mm</label><button id="paperCalibrate" title="화면의 40mm 눈금을 자로 잰 값을 입력한 뒤 누르세요">실측값으로 보정</button></div><button id="paperToggleFrame">보조 틀 표시</button><button id="paperMarkDone">여기까지 펀칭 완료</button><button id="paperResume">완료 위치 보기</button><button id="paperPrev">◀ 이전 칸</button><button id="paperNext">다음 칸 ▶</button><button id="paperClose">닫기 ✕</button></div><div class="paper-viewport"><div class="paper-scroll" id="paperScroll"><canvas id="paperCanvas"></canvas></div><canvas id="paperPitchLabels" aria-label="고정 음계 표시"></canvas></div><p class="paper-tip">실물 용지와 동일하게 낮은 F부터 높은 A까지 아래→위로 배치 · 왼쪽 음계는 가로 표기하며 올림음은 #만 표시 · 점은 선의 교차점 · 세로 실선과 점선 사이가 프로그램 1칸입니다. 가로 4mm · 세로 2mm · 10칸 기준 눈금 40mm. 화면에 표시된 40mm 눈금을 자로 재고 실측값을 입력해 보정하세요. 배율은 1% 단위로 조절할 수 있습니다. 마우스 휠: 좌우 이동 · 점 클릭: 왼쪽 음계→점, 아래→점만 강조 · 보조 틀 버튼으로 표시·숨김, 세이지 블루 테두리와 양쪽 음계 · 미완료 영역은 흰색 · 틀 표시 중 이전·다음 칸은 1칸 이동, 틀 숨김 중에는 음표가 있는 세로선으로 이동 · 상단 손잡이를 드래그하거나 틀 이동 버튼 사용 · 완료 위치 및 보조 틀 위치 자동 저장 · 왼쪽 음계는 스크롤해도 고정 · Ctrl+휠: 브라우저 확대. 이 프로그램의 100%는 기존 114%를 기준으로 맞춘 값입니다. 다른 모니터에서는 실제 크기가 다를 수 있습니다.</p></div><div class="toast" id="toast" role="status" aria-live="polite"></div><div class="menu" id="menu"><button data-action="copy">복사</button><button data-action="cut">잘라내기</button><button data-action="paste">여기에 붙여넣기</button><button data-action="delete">선택 영역의 음표만 삭제</button><button data-action="insertColumn">이 열 앞에 1칸 추가</button><button data-action="removeColumn">이 열 1칸 삭제</button><button data-action="removeSelectedColumns">선택한 열 삭제 (뒤쪽 당김)</button><button data-action="hint">선택 영역 화음 추천</button><button data-action="clear">선택 해제</button></div>
+<script>
+
+'use strict';
+const namesKo=['도','도#','레','레#','미','파','파#','솔','솔#','라','라#','시'];
+const namesEn=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+// User's 30-note paper strip, low to high: F G C D E F G A A# B C C# D D# E F F# G G# A A# B C C# D D# E F G A
+// F3=53, G3=55 ... A6=93. Display from highest row to lowest row.
+const lowToHigh=[53,55,60,62,64,65,67,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,91,93];
+const pitches=[...lowToHigh].reverse();
+let accompaniment={},arrangementHints=new Set(),cols=240,notes={},chordChanges={},chordTarget=0,showAllChords=false,mode='melody',showHints=false,korean=true,audio=null;
+let playing=false,playPosition=0,playFrame=null,lastFrameTime=null,scheduledColumn=-1;
+let selection=null,dragAnchor=null,dragging=false,clipboard=null,regionHints=false,hintRegion=null,pastePending=false,pasteColumn=null;
+let undoStack=[],redoStack=[];
+const cloneNotes=()=>({...notes});
+function checkpoint(){undoStack.push(cloneNotes());if(undoStack.length>100)undoStack.shift();redoStack=[];}
+function undo(){if(!undoStack.length)return;redoStack.push(cloneNotes());notes=undoStack.pop();render()}
+function redo(){if(!redoStack.length)return;undoStack.push(cloneNotes());notes=redoStack.pop();render()}
+function range(){if(!selection)return null;return {r0:Math.min(selection.r0,selection.r1),r1:Math.max(selection.r0,selection.r1),c0:Math.min(selection.c0,selection.c1),c1:Math.max(selection.c0,selection.c1)}}
+function inside(r,c){const a=range();return !!a&&r>=a.r0&&r<=a.r1&&c>=a.c0&&c<=a.c1}
+function copySel(){const a=range();if(!a)return;clipboard={width:a.c1-a.c0+1,notes:[],originColumn:a.c0};for(let r=a.r0;r<=a.r1;r++)for(let c=a.c0;c<=a.c1;c++){const n=getNote(r,c);if(n)clipboard.notes.push([r,c-a.c0,n])}pastePending=false;statusMsg('복사 완료 ('+clipboard.notes.length+'개 음). 붙여넣을 위치에서 우클릭 → 여기에 붙여넣기를 선택하세요.');}
+function clearSel(){const a=range();if(!a)return;checkpoint();for(let r=a.r0;r<=a.r1;r++)for(let c=a.c0;c<=a.c1;c++)delete notes[r+','+c];selection=null;render()}
+function cutSel(){if(!range())return;copySel();clearSel();statusMsg('잘라내기 완료. 붙여넣을 위치에서 우클릭 → 여기에 붙여넣기를 선택하세요.')}
+function pasteAt(column){if(!clipboard){statusMsg('복사한 음이 없습니다.');return}const dest=Math.max(0,Math.min(cols-1,column));checkpoint();let added=0,skipped=0;for(const [r,dc,n] of clipboard.notes){const c=dest+dc;if(c<0||c>=cols)continue;const key=r+','+c;if(notes[key]){skipped++;continue}notes[key]=n;added++}pastePending=false;pasteColumn=null;selection=null;render();statusMsg('붙여넣기 완료: '+added+'개 추가'+(skipped?' / 기존 음 '+skipped+'개 유지':'')+'.')}
+let toastTimer=null;function statusMsg(msg){$('status').textContent=msg;const toast=$('toast');toast.textContent=msg;toast.classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove('visible'),2600)}
+function showMenu(x,y){const m=$('menu');const host=document.fullscreenElement||document.body;if(m.parentElement!==host)host.appendChild(m);m.style.display='flex';m.style.left=Math.max(4,Math.min(x,innerWidth-210))+'px';m.style.top=Math.max(4,Math.min(y,innerHeight-355))+'px'}
+function hideMenu(){$('menu').style.display='none'}
+
+const $=id=>document.getElementById(id);
+function pitchName(midi){const n=midi%12,oct=Math.floor(midi/12)-1;return (korean?namesKo[n]:namesEn[n])+oct}
+function getNote(r,c){return notes[r+','+c]}
+// Two independent suggestion layers: melody-only and melody+entered harmony.
+// Assigned timeline chords constrain both layers until the next chord change.
+// Suggest notes in a column, or infer a backing chord for a silent column.
+// Never infer outside the last measure containing a melody note (global mode).
+function scoreSpan(){
+ let last=-1;for(const [key,kind] of Object.entries(notes))if(kind==='melody'){const c=Number(key.split(',')[1]);if(c>last)last=c}
+ if(last<0)return -1;
+ const [,end]=measureBounds(last);return end-1;
+}
+function columnPitchClasses(c){
+ const melody=new Set(),all=new Set();
+ for(let r=0;r<30;r++){const kind=getNote(r,c);if(!kind)continue;const pc=pitches[r]%12;all.add(pc);if(kind==='melody')melody.add(pc)}
+ return {melody,all};
+}
+function inferredChord(c){
+ const assigned=chordAt(c);if(assigned)return chordNotes(assigned);
+ // Nearest surrounding melodic notes guide an arpeggiated accompaniment.
+ let before=-1,after=-1;
+ for(let k=c-1;k>=0;k--){if(columnPitchClasses(k).melody.size){before=k;break}}
+ for(let k=c+1;k<cols;k++){if(columnPitchClasses(k).melody.size){after=k;break}}
+ const pcs=new Set();if(before>=0)for(const pc of columnPitchClasses(before).melody)pcs.add(pc);
+ if(after>=0)for(const pc of columnPitchClasses(after).melody)pcs.add(pc);
+ if(!pcs.size)return [];
+ const previous=before>=0?columnPitchClasses(before).melody:new Set();
+ let best=null,bestScore=-Infinity;
+ for(let root=0;root<12;root++)for(const third of [4,3]){
+  const chord=[root,(root+third)%12,(root+7)%12];
+  const hits=[...pcs].filter(pc=>chord.includes(pc)).length;
+  const misses=pcs.size-hits;
+  const continuity=[...previous].filter(pc=>chord.includes(pc)).length;
+  const score=hits*5-misses*7+continuity+(third===4?.01:0);
+  if(score>bestScore){bestScore=score;best=chord}
+ }
+ return best||[];
+}
+function getChordHints(c){
+ const {melody,all}=columnPitchClasses(c);
+ const active=all.size?all:melody;
+ const assigned=chordAt(c),result=new Set();
+ if(active.size){
+  if(assigned){for(const pc of chordNotes(assigned))if(!active.has(pc))result.add(pc)}
+  else for(let root=0;root<12;root++)for(const intervals of [[0,4,7],[0,3,7]]){
+   const chord=intervals.map(v=>(root+v)%12);
+   if([...active].every(pc=>chord.includes(pc)))for(const pc of chord)if(!active.has(pc))result.add(pc);
+  }
+ }else{
+  for(const pc of inferredChord(c))result.add(pc);
+ }
+ return result;
+}
+function hintColumns(){
+ if(regionHints&&hintRegion){const out=[];for(let c=Math.max(0,hintRegion.c0);c<=Math.min(cols-1,hintRegion.c1);c++)out.push(c);return out}
+ const end=scoreSpan();return end<0?[]:Array.from({length:Math.min(cols,end+1)},(_,c)=>c);
+}
+function eligibleHintColumn(c){return regionHints&&hintRegion?c>=hintRegion.c0&&c<=hintRegion.c1:c<=scoreSpan()}
+// Warn on every second-or-later consecutive strike of the same pitch.
+function consecutiveNote(r,c){return c>0&&!!getNote(r,c)&&!!getNote(r,c-1)}
+function pickupSize(){return Math.max(0,Math.floor(Number($('pickup').value)||0))}
+function isBarStart(c){const bs=barSize(),pu=pickupSize();if(c===0)return true;if(pu>0){if(c===pu)return true;return c>pu&&Math.abs((c-pu)/bs-Math.round((c-pu)/bs))<1e-7}return Math.abs(c/bs-Math.round(c/bs))<1e-7}
+function barNumber(c){
+ if(!isBarStart(c))return '';
+ const pu=pickupSize(),bs=barSize();
+ return String(pu>0?(c===0?1:2+Math.round((c-pu)/bs)):1+Math.round(c/bs));
+}
+function defaultColumns(){const bs=barSize(),pu=pickupSize();return Math.max(1,Math.round(pu>0?pu+14*bs:15*bs))}
+let chordKeysCache=null;
+function invalidateChordCache(){chordKeysCache=null}
+function chordAt(c){
+ const keys=chordKeysCache||(chordKeysCache=Object.keys(chordChanges).map(Number).sort((a,b)=>a-b));
+ let lo=0,hi=keys.length-1,found=-1;
+ while(lo<=hi){const mid=(lo+hi)>>1;if(keys[mid]<=c){found=mid;lo=mid+1}else hi=mid-1}
+ return found<0?null:chordChanges[keys[found]];
+}
+function chordNotes(name){if(!name)return [];const minor=name.endsWith('m'),root=namesEn.indexOf(minor?name.slice(0,-1):name);return root<0?[]:[0,minor?3:4,7].map(x=>(root+x)%12)}
+function compatibleChord(name,c){const pcs=new Set(pitches.map((p,r)=>getNote(r,c)?p%12:null).filter(x=>x!==null));return [...pcs].every(x=>chordNotes(name).includes(x))}
+function measureBounds(c){let start=c;while(start>0&&!isBarStart(start))start--;let end=start+1;while(end<cols&&!isBarStart(end))end++;return [start,end]}
+function chordCandidates(c){
+  const [start,end]=measureBounds(c), pcs=new Set();
+  for(let i=start;i<end;i++)for(let r=0;r<30;r++)if(getNote(r,i)==='melody')pcs.add(pitches[r]%12);
+  if(!pcs.size)for(let r=0;r<30;r++)if(getNote(r,c))pcs.add(pitches[r]%12);
+  const prior=chordAt(Math.max(0,c-1));
+  const scored=[];
+  for(const root of namesEn)for(const minor of [false,true]){
+    const name=root+(minor?'m':'');const ns=chordNotes(name);
+    const matches=[...pcs].filter(x=>ns.includes(x)).length;
+    const misses=pcs.size-matches;
+    const prev=chordNotes(prior);
+    const common=ns.filter(x=>prev.includes(x)).length;
+    const score=(pcs.size?matches*5-misses*4:0)+(prior===name?2:0)+(prior&&prior!==name?common*.35:0);
+    scored.push({name,score,matches,misses,notes:ns});
+  }
+  scored.sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name));
+  return {scored,pcs,prior};
+}
+function openChord(c){chordTarget=c;showAllChords=false;$('chordFilter').value='all';$('chordTitle').textContent=(c+1)+'번 칸 · 코드 선택';renderChordOptions();const panel=$('chordPanel');const host=document.fullscreenElement||document.body;if(panel.parentElement!==host)host.appendChild(panel);panel.style.display='block'}
+function renderChordOptions(){
+  const target=$('chordOptions');target.replaceChildren();
+  const f=$('chordFilter').value,{scored,pcs,prior}=chordCandidates(chordTarget);
+  const candidates=scored.filter(x=>(f==='all'||(f==='minor')===x.name.endsWith('m')));
+  let recommended=candidates;
+  if(!showAllChords&&pcs.size){recommended=candidates.filter(x=>x.matches>0).slice(0,8)}
+  else if(!showAllChords){recommended=candidates.slice(0,8)}
+  $('chordExplanation').textContent=(pcs.size?'이 마디의 원음 '+[...pcs].map(n=>namesKo[n]).join('·')+' 기준 추천':'이 마디에 원음이 없어 기본 코드 후보를 표시합니다')+(prior?' · 앞 코드: '+prior:'');
+  $('showAllChords').textContent=showAllChords?'추천 코드만 보기':'다른 코드도 보기 (전체)';
+  for(const x of recommended){const b=document.createElement('button');b.textContent=x.name;b.className=x.matches?'compatible':'';b.title='구성음: '+x.notes.map(n=>namesKo[n]).join('·');const sub=document.createElement('span');sub.className='small-note';sub.textContent=x.notes.map(n=>namesKo[n]).join('·');b.append(sub);b.onclick=()=>{chordChanges[chordTarget]=x.name;invalidateChordCache();$('chordPanel').style.display='none';refreshChordTimeline(chordTarget);statusMsg((chordTarget+1)+'번 칸부터 '+x.name+' 코드 지정')};target.append(b)}
+}
+function barSize(){const [a,b]=$('meter').value.split('/').map(Number);return a*Number($('unit').value)/b}
+function beatLength(){const v=$('beat').value;return Number(v.replace('d',''))*(v.endsWith('d')?1.5:1)}
+function columnMs(){return 60000/Math.max(20,Math.min(300,Number($('bpm').value)||100))*beatLength()/Number($('unit').value)}
+function lastNoteColumn(){const keys=Object.keys(notes);return keys.length?Math.max(...keys.map(k=>Number(k.split(',')[1]))):-1}
+function updateButtons(){$('play').textContent=playing?'⏸ 일시정지':'▶ 재생'}
+function seek(c){playPosition=Math.max(0,Math.min(cols-1,c));scheduledColumn=Math.floor(playPosition)-1;lastFrameTime=null;drawPlayhead(true)}
+function updateTimeline(){const slider=$('timeline');if(!slider)return;slider.max=Math.max(0,cols-1);slider.value=Math.max(0,Math.min(cols-1,Math.floor(playPosition)));$('timelinePosition').textContent=(Math.floor(playPosition)+1)+' / '+cols+'칸'}
+let cellIndex=[];
+function barStarts(){const starts=[];for(let c=0;c<cols;c++)if(isBarStart(c))starts.push(c);return starts}
+function refreshColumn(c){
+ if(c<0||c>=cols)return;
+ const grid=$('grid'),hint=showHints?getChordHints(c):null;
+ for(let r=0;r<30;r++){
+  const cell=cellIndex[r]?.[c];if(!cell)continue;
+  const old=cell.querySelector('.dot,.hint');if(old)old.remove();
+  const kind=getNote(r,c);
+  if(kind){const dot=document.createElement('div');dot.className='dot '+kind+(consecutiveNote(r,c)?' consecutive':'');if(consecutiveNote(r,c))dot.title='같은 음이 바로 앞 칸에도 있습니다.';cell.append(dot)}
+  else if(hint&&hint.has(pitches[r]%12)&&(!regionHints||(hintRegion&&r>=hintRegion.r0&&r<=hintRegion.r1&&c>=hintRegion.c0&&c<=hintRegion.c1))){const dot=document.createElement('div');dot.className='hint';dot.title='입력된 음을 기준으로 추천';cell.append(dot)}
+ }
+}
+function updateNote(r,c){
+ checkpoint();const key=r+','+c;if(notes[key])delete notes[key];else{notes[key]=mode;beep(pitches[r])}
+ // Only the edited column and the immediately following repeated-note warning change.
+ refreshColumn(c);refreshColumn(c+1);
+ if(showHints){refreshHintsFast()}
+ scheduleOverview();
+}
+// Update only suggestion markers, without rebuilding the 30-measure grid.
+function refreshHintsFast(){
+ if(!showHints){$('grid').querySelectorAll('.hint,.hint-basic,.hint-expanded,.hint-both').forEach(el=>el.remove());return}
+ const columns=hintColumns();
+ // Render in short animation-frame batches to keep Chrome responsive.
+ let idx=0;
+ const generation=++hintGeneration;
+ function batch(){if(generation!==hintGeneration||!showHints)return;const stop=Math.min(idx+12,columns.length);for(;idx<stop;idx++)refreshColumn(columns[idx]);if(idx<columns.length)requestAnimationFrame(batch)}
+ requestAnimationFrame(batch);
+}
+let hintGeneration=0;
+function refreshChordTimeline(changed){
+ const heads=$('grid').querySelectorAll('.chord-cell');
+ for(const key of Object.keys(chordChanges)){} // preserve the explicit change-point data
+ for(let c=0;c<heads.length;c++){
+  const el=heads[c],has=Object.hasOwn(chordChanges,c),existing=el.querySelector('.chord-name');
+  el.classList.toggle('chord-start',has);
+  if(has){const label=existing||document.createElement('span');label.className='chord-name';label.textContent=chordChanges[c];if(!existing)el.append(label)}else if(existing)existing.remove();
+ }
+ if(showHints){
+  const next=Object.keys(chordChanges).map(Number).filter(c=>c>changed).sort((a,b)=>a-b)[0]??cols;
+  const columns=hintColumns().filter(c=>c>=changed&&c<next);let i=0;const generation=++hintGeneration;
+  function batch(){if(generation!==hintGeneration)return;const stop=Math.min(i+12,columns.length);for(;i<stop;i++)refreshColumn(columns[i]);if(i<columns.length)requestAnimationFrame(batch)}
+  requestAnimationFrame(batch);
+ }
+ scheduleOverview();
+}
+function render(){
+ const grid=$('grid');grid.style.setProperty('--cols',cols);
+ const frag=document.createDocumentFragment();cellIndex=Array.from({length:30},()=>[]);
+ const corner=document.createElement('div');corner.className='corner';corner.title='음 이름 한글/영문 전환';corner.innerHTML='<span class="corner-code">코드</span><span class="corner-pitch">음</span>';corner.onclick=()=>{korean=!korean;render()};frag.append(corner);
+ for(let c=0;c<cols;c++){
+  const el=document.createElement('div'),chord=chordAt(c);
+  el.className='chord-cell'+(isBarStart(c)?' bar':'')+(Object.hasOwn(chordChanges,c)?' chord-start':'');
+  if(isBarStart(c)){const num=document.createElement('span');num.className='bar-number';num.textContent=barNumber(c);el.append(num)}
+  if(Object.hasOwn(chordChanges,c)){const label=document.createElement('span');label.className='chord-name';label.textContent=chordChanges[c];el.append(label)}
+  el.dataset.c=c;el.title=(c+1)+'번 칸부터 코드 지정'+(chord?' · 현재 '+chord:'');el.onclick=()=>{if(suppressClick){suppressClick=false;return}openChord(c)};frag.append(el);
+ }
+ const eligibleColumns=new Set(showHints?hintColumns():[]);const hints=showHints?Array.from({length:cols},(_,c)=>eligibleColumns.has(c)?getChordHints(c):new Set()):[];
+ for(let r=0;r<30;r++){
+   const p=document.createElement('div');p.className='pitch'+([1,3,6,8,10].includes(pitches[r]%12)?' sharp':'');
+   p.textContent=pitchName(pitches[r]);p.title='클릭하여 한글/영문 전환';p.onclick=()=>{korean=!korean;render()};frag.append(p);
+   for(let c=0;c<cols;c++){
+     const cell=document.createElement('div');cell.className='cell'+([1,3,6,8,10].includes(pitches[r]%12)?' sharp':'')+(isBarStart(c)?' bar':'');
+     cell.dataset.r=r;cell.dataset.c=c;cellIndex[r][c]=cell;
+     if(isBarStart(c)){const ghost=document.createElement('span');ghost.className='measure-note';ghost.textContent=(korean?namesKo:namesEn)[pitches[r]%12];cell.append(ghost)}
+     const kind=getNote(r,c);
+     if(kind){const dot=document.createElement('div');dot.className='dot '+kind+(consecutiveNote(r,c)?' consecutive':'');if(consecutiveNote(r,c))dot.title='같은 음이 바로 앞 칸에도 있습니다.';cell.append(dot)}
+     else if(arrangementHints.has(r+','+c)){const dot=document.createElement('div');dot.className='hint';dot.title='원곡 반주 기반 편곡 추천';cell.append(dot)}
+     else if(showHints&&(!regionHints||(hintRegion&&r>=hintRegion.r0&&r<=hintRegion.r1&&c>=hintRegion.c0&&c<=hintRegion.c1))&&hints[c].has(pitches[r]%12)){
+       const dot=document.createElement('div');dot.className='hint';dot.title='입력된 음 기준 추천';cell.append(dot);
+     }
+     frag.append(cell);
+   }
+ }
+ grid.replaceChildren(frag);
+ const selectionOverlay=document.createElement('div');selectionOverlay.className='selection-overlay';selectionOverlay.id='selectionOverlay';grid.append(selectionOverlay);
+ const head=document.createElement('div');head.className='playhead';head.id='playhead';head.setAttribute('aria-hidden','true');grid.append(head);
+ const handle=document.createElement('div');handle.className='playhead-handle';handle.id='playheadHandle';handle.title='드래그하여 재생 위치 이동';handle.setAttribute('aria-label','재생 위치 이동 손잡이');handle.setAttribute('role','slider');handle.tabIndex=0;grid.append(handle);
+ drawPlayhead(false);fitGrid();updateSelectionOverlay();scheduleOverview();if(!$("arrangePanel").hidden)renderAccompaniment();
+}
+// A single delegated handler replaces 14,400 individual cell click handlers.
+$('grid').addEventListener('click',e=>{const cell=e.target.closest('.cell');if(!cell)return;if(suppressClick){suppressClick=false;return}if(selection){selection=null;updateSelectionOverlay();return}updateNote(+cell.dataset.r,+cell.dataset.c)});
+function columnHasHarmony(c){for(let r=0;r<30;r++)if(getNote(r,c)==='harmony')return true;return false}
+// v1.8.3: brighter metallic attack, fuller tuned body, continuous natural decay.
+// Reverb wet level remains at the user's selected 65%; no discrete delay/echo.
+let musicBus=null;
+function musicBoxBus(){
+ audio??=new(window.AudioContext||window.webkitAudioContext)();
+ if(audio.state==='suspended')audio.resume();
+ if(musicBus)return musicBus;
+ const a=audio,bus=a.createGain(),dry=a.createGain(),con=a.createConvolver(),low=a.createBiquadFilter(),wet=a.createGain(),master=a.createGain(),compress=a.createDynamicsCompressor();
+ master.gain.value=.79;compress.threshold.value=-13;compress.knee.value=16;compress.ratio.value=2.2;compress.attack.value=.004;compress.release.value=.22;
+ master.connect(compress).connect(a.destination);dry.gain.value=.86;bus.connect(dry).connect(master);
+ const length=Math.floor(a.sampleRate*1.9),impulse=a.createBuffer(2,length,a.sampleRate);let seed=17931;
+ function random(){seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296*2-1}
+ for(let ch=0;ch<2;ch++){
+  const d=impulse.getChannelData(ch);let lp=0;
+  for(let i=0;i<length;i++){
+   const t=i/a.sampleRate;lp=lp*.82+random()*.18;
+   // Diffuse reflections begin immediately and fade continuously, not as a second echo.
+   const env=(1-Math.exp(-t*170))*Math.exp(-t*4.25);
+   d[i]=lp*env*.56;
+  }
+ }
+ con.buffer=impulse;low.type='lowpass';low.frequency.value=3900;wet.gain.value=.65*.85;
+ bus.connect(con);con.connect(low).connect(wet).connect(master);
+ musicBus=bus;return bus;
+}
+function beep(midi,duration=.35,at=0){
+ try{
+  const bus=musicBoxBus(),a=audio,start=a.currentTime+at,f=440*Math.pow(2,(midi-69)/12);
+  // Slightly inharmonic metal tines: crisp attack, long fundamental, warm midrange.
+  const parts=[
+   [1,.145,2.35,.009], [2.006,.039,1.22,.006], [3.94,.019,.47,.003],
+   [5.43,.009,.22,.002], [7.12,.0035,.10,.0015],
+   [.999,.017,1.75,.014], [1.003,.014,1.52,.014],
+   [.5,.010,1.05,.014]
+  ];
+  for(const [ratio,volume,decay,attack] of parts){
+   const o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.value=f*ratio;
+   const t=start+.002,peak=t+attack,end=t+decay;
+   g.gain.setValueAtTime(.000001,t);g.gain.exponentialRampToValueAtTime(volume,peak);
+   g.gain.exponentialRampToValueAtTime(.000001,end);
+   o.connect(g).connect(bus);o.start(t);o.stop(end+.025);
+  }
+  // A very short, filtered noise transient adds the mallet/metal 'ting' without a click.
+  const nlen=Math.max(64,Math.floor(a.sampleRate*.035)),buf=a.createBuffer(1,nlen,a.sampleRate),d=buf.getChannelData(0);
+  let seed=(midi*2654435761)>>>0;
+  for(let i=0;i<nlen;i++){seed=(Math.imul(1664525,seed)+1013904223)>>>0;d[i]=(seed/2147483648-1)*Math.exp(-i/(a.sampleRate*.007));}
+  const src=a.createBufferSource(),hp=a.createBiquadFilter(),ng=a.createGain();src.buffer=buf;hp.type='bandpass';hp.frequency.value=Math.min(8500,Math.max(1800,f*5.1));hp.Q.value=.65;
+  ng.gain.value=.018;src.connect(hp).connect(ng).connect(bus);src.start(start+.002);src.stop(start+.002+nlen/a.sampleRate);
+ }catch(e){statusMsg('오디오를 실행할 수 없습니다: '+e.message)}
+}
+function drawPlayhead(ensureVisible){const el=$('playhead');if(!el)return;const grid=$('grid'),board=$('board');const cell=grid.querySelector('.cell'),pitch=grid.querySelector('.pitch');const w=cell?.offsetWidth||32,offset=pitch?.offsetWidth||76;
+  const first=$('grid').querySelector('.chord-cell');const current=$('grid').querySelectorAll('.chord-cell')[Math.floor(playPosition)];const x=current?current.offsetLeft+(playPosition%1)*current.offsetWidth:offset+playPosition*w;el.style.display='block';el.style.left=x+'px';const handle=$('playheadHandle');if(handle)handle.style.display='none';updateTimeline();
+  if(ensureVisible||playing){if(x>board.scrollLeft+board.clientWidth-65||x<board.scrollLeft+offset+10)board.scrollLeft=Math.max(0,x-board.clientWidth*.35)}
+  
+}
+function pause(){playing=false;if(playFrame!==null)cancelAnimationFrame(playFrame);playFrame=null;lastFrameTime=null;updateButtons();drawPlayhead(false)}
+function reset(){pause();playPosition=0;scheduledColumn=-1;drawPlayhead(true)}
+function soundColumn(c){for(let r=0;r<30;r++)if(getNote(r,c))beep(pitches[r],Math.min(.45,columnMs()/1000*.9))}
+function animate(now){if(!playing)return;
+  if(lastFrameTime===null)lastFrameTime=now;
+  const elapsed=Math.min(now-lastFrameTime,250);lastFrameTime=now;
+  const last=lastNoteColumn();if(last<0){reset();return}
+  // Trigger notes at each crossed cell boundary, including first selected column.
+  const old=playPosition;
+  if(scheduledColumn<Math.floor(old)){for(let c=Math.max(0,scheduledColumn+1);c<=Math.floor(old);c++)soundColumn(c);scheduledColumn=Math.floor(old)}
+  playPosition+=elapsed/columnMs();
+  const newCol=Math.floor(playPosition);
+  if(newCol>scheduledColumn&&newCol<=last){for(let c=scheduledColumn+1;c<=newCol;c++)soundColumn(c);scheduledColumn=newCol}
+  if(playPosition>=last+1){reset();return}
+  drawPlayhead(false);playFrame=requestAnimationFrame(animate);
+}
+function playback(){if(playing){pause();return}if(lastNoteColumn()<0){$('status').textContent='재생할 음을 먼저 입력해 주세요.';return}if(playPosition>lastNoteColumn())playPosition=0;
+  playing=true;scheduledColumn=Math.floor(playPosition)-1;lastFrameTime=null;updateButtons();playFrame=requestAnimationFrame(animate)}
+let suppressClick=false;
+function updateSelectionOverlay(){
+ const overlay=$('selectionOverlay'),a=range();if(!overlay)return;
+ if(!a){overlay.style.display='none';return}
+ const first=cellIndex[a.r0]?.[a.c0],last=cellIndex[a.r1]?.[a.c1];
+ if(!first||!last){overlay.style.display='none';return}
+ overlay.style.display='block';overlay.style.left=first.offsetLeft+'px';overlay.style.top=first.offsetTop+'px';
+ overlay.style.width=(last.offsetLeft+last.offsetWidth-first.offsetLeft)+'px';
+ overlay.style.height=(last.offsetTop+last.offsetHeight-first.offsetTop)+'px';
+}
+function selectAt(r,c){if(!dragAnchor)return;selection={r0:dragAnchor.r,r1:r,c0:dragAnchor.c,c1:c};updateSelectionOverlay()}
+const board=$('board');
+board.addEventListener('scroll',()=>scheduleOverview(),{passive:true});
+board.addEventListener('wheel',e=>{if(e.ctrlKey)return;const horizontal=e.shiftKey||board.scrollHeight<=board.clientHeight+3;if(horizontal&&board.scrollWidth>board.clientWidth+3){e.preventDefault();board.scrollLeft+=Math.abs(e.deltaY)>Math.abs(e.deltaX)?e.deltaY:e.deltaX}},{passive:false});
+let mouseStart=null,mouseDrag=false,touchTimer=null,touchStart=null,touchSelecting=false,touchMoved=false,touchMenu=false;
+function cellAt(x,y){return document.elementFromPoint(x,y)?.closest('.cell')}
+function endSelection(){dragAnchor=null;dragging=false;if(regionHints&&showHints)render()}
+board.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'||e.button!==0)return;const cell=e.target.closest('.cell');if(!cell)return;hideMenu();mouseStart={x:e.clientX,y:e.clientY,r:+cell.dataset.r,c:+cell.dataset.c};mouseDrag=false});
+window.addEventListener('pointermove',e=>{if(!mouseStart||e.pointerType==='touch')return;if(!mouseDrag&&Math.hypot(e.clientX-mouseStart.x,e.clientY-mouseStart.y)>5){mouseDrag=true;dragAnchor={r:mouseStart.r,c:mouseStart.c};selectAt(dragAnchor.r,dragAnchor.c)}if(mouseDrag){const cell=cellAt(e.clientX,e.clientY);if(cell)selectAt(+cell.dataset.r,+cell.dataset.c)}});
+window.addEventListener('pointerup',e=>{if(e.pointerType==='touch'||!mouseStart)return;if(mouseDrag){suppressClick=true;endSelection();updateSelectionOverlay();setTimeout(()=>suppressClick=false,0)}mouseStart=null;mouseDrag=false});
+// Seek on right-click in the chord header; left-click continues to choose chords.
+board.addEventListener('contextmenu',e=>{const chord=e.target.closest('.chord-cell');if(!chord)return;e.preventDefault();e.stopPropagation();pause();seek(Number(chord.dataset.c));hideMenu();statusMsg('재생 시작 위치: '+(Number(chord.dataset.c)+1)+'번 칸')});
+// The top handle is the only draggable part of the playhead: cell dragging remains region selection.
+let seekingPointer=null;
+board.addEventListener('pointerdown',e=>{const handle=e.target.closest('#playheadHandle');if(!handle||e.button!==0)return;e.preventDefault();e.stopPropagation();hideMenu();pause();seekingPointer=e.pointerId;handle.setPointerCapture(e.pointerId);handle.classList.add('dragging')});
+board.addEventListener('pointermove',e=>{if(seekingPointer!==e.pointerId)return;e.preventDefault();const grid=$('grid');const heads=grid.querySelectorAll('.chord-cell');if(!heads.length)return;const localX=e.clientX-grid.getBoundingClientRect().left;let lo=0,hi=heads.length-1;while(lo<hi){const mid=(lo+hi+1)>>1;if(heads[mid].offsetLeft<=localX)lo=mid;else hi=mid-1}const current=heads[lo];const next=heads[lo+1];const x=next&&Math.abs(next.offsetLeft-localX)<Math.abs(current.offsetLeft-localX)?lo+1:lo;seek(x)});
+function endSeek(e){if(seekingPointer!==e.pointerId)return;seekingPointer=null;const h=$('playheadHandle');h?.classList.remove('dragging');if(h?.hasPointerCapture(e.pointerId))h.releasePointerCapture(e.pointerId);suppressClick=true;setTimeout(()=>suppressClick=false,0)}
+board.addEventListener('pointerup',endSeek);board.addEventListener('pointercancel',endSeek);
+$('grid').addEventListener('keydown',e=>{if(e.target.id!=='playheadHandle')return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();pause();seek(Math.floor(playPosition)+(e.key==='ArrowRight'?1:-1))}});
+board.addEventListener('contextmenu',e=>{const cell=e.target.closest('.cell');if(!cell)return;e.preventDefault();const r=+cell.dataset.r,c=+cell.dataset.c;pasteColumn=c;if(!inside(r,c)){selection={r0:r,r1:r,c0:c,c1:c}}updateSelectionOverlay();showMenu(e.clientX,e.clientY)});
+// On touch devices, a normal swipe remains native scrolling. A long hold arms rectangular selection.
+board.addEventListener('touchstart',e=>{if(e.touches.length!==1)return;const cell=e.target.closest('.cell');if(!cell)return;clearTimeout(touchTimer);const t=e.touches[0];touchStart={x:t.clientX,y:t.clientY,r:+cell.dataset.r,c:+cell.dataset.c};touchSelecting=false;touchMoved=false;touchMenu=false;touchTimer=setTimeout(()=>{if(!touchStart)return;const already=inside(touchStart.r,touchStart.c);if(already&&range()){touchMenu=true;showMenu(touchStart.x,touchStart.y)}else{dragAnchor={r:touchStart.r,c:touchStart.c};touchSelecting=true;selectAt(dragAnchor.r,dragAnchor.c);statusMsg('손가락을 움직여 영역을 선택한 후 놓으세요. 선택 영역을 다시 길게 누르면 편집 메뉴가 열립니다.')}},450)},{passive:true});
+board.addEventListener('touchmove',e=>{if(!touchStart)return;const t=e.touches[0];if(!t)return;const distance=Math.hypot(t.clientX-touchStart.x,t.clientY-touchStart.y);if(!touchSelecting){if(distance>9){clearTimeout(touchTimer);touchTimer=null;touchMoved=true}return}e.preventDefault();const cell=cellAt(t.clientX,t.clientY);if(cell)selectAt(+cell.dataset.r,+cell.dataset.c)},{passive:false});
+function touchFinish(){clearTimeout(touchTimer);touchTimer=null;if(touchSelecting){suppressClick=true;endSelection();updateSelectionOverlay();setTimeout(()=>suppressClick=false,350)}else if(touchMenu){suppressClick=true;setTimeout(()=>suppressClick=false,350)}touchStart=null;touchSelecting=false;touchMenu=false}
+board.addEventListener('touchend',touchFinish,{passive:true});board.addEventListener('touchcancel',touchFinish,{passive:true});
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#menu'))hideMenu()});
+function editColumn(column,direction){
+ const at=Math.max(0,Math.min(cols-1,Math.floor(column)));
+ if(direction<0){const occupied=Object.keys(notes).some(k=>Number(k.split(',')[1])===at);if(occupied&&!confirm((at+1)+'번 열에 음표가 있습니다. 해당 열의 음표를 삭제하고 뒤의 열을 당길까요?'))return;if(cols<=1){statusMsg('마지막 열은 삭제할 수 없습니다.');return}}
+ // Column insertion/deletion shifts both notes and chord-change positions.
+ const newNotes={};for(const [key,kind] of Object.entries(notes)){const [r,c]=key.split(',').map(Number);if(direction<0&&c===at)continue;const next=c+(direction>0?(c>=at?1:0):(c>at?-1:0));newNotes[r+','+next]=kind}
+ const newChords={};for(const [key,chord] of Object.entries(chordChanges)){const c=Number(key);if(direction<0&&c===at)continue;const next=c+(direction>0?(c>=at?1:0):(c>at?-1:0));newChords[next]=chord}
+ checkpoint();notes=newNotes;chordChanges=newChords;invalidateChordCache();cols+=direction>0?1:-1;
+ playPosition=Math.max(0,Math.min(cols-1,playPosition+(direction>0?(playPosition>=at?1:0):(playPosition>at?-1:0))));
+ selection=null;hintRegion=null;regionHints=false;shiftAccompaniment(at,direction);render();persistPresets();statusMsg((at+1)+'번 열 '+(direction>0?'앞에 빈 열을 추가했습니다.':'을 삭제했습니다.'));
+}
+function deleteSelectedColumns(){
+ const a=range();if(!a){statusMsg('먼저 삭제할 열을 드래그하여 선택하세요.');return}
+ const start=a.c0,end=a.c1,count=end-start+1;
+ if(count>=cols){statusMsg('모든 열을 삭제할 수는 없습니다.');return}
+ const occupied=Object.keys(notes).filter(k=>{const c=Number(k.split(',')[1]);return c>=start&&c<=end}).length;
+ const chords=Object.keys(chordChanges).filter(k=>Number(k)>=start&&Number(k)<=end).length;
+ if(!confirm((start+1)+'~'+(end+1)+'번 열 '+count+'칸을 삭제하고 뒤쪽 열을 당길까요?'+(occupied?'\n삭제되는 음표: '+occupied+'개':'')+(chords?'\n삭제되는 코드 변경: '+chords+'개':'')))return;
+ pause();checkpoint();
+ const nextNotes={};for(const [key,kind] of Object.entries(notes)){const [r,c]=key.split(',').map(Number);if(c>=start&&c<=end)continue;nextNotes[r+','+(c>end?c-count:c)]=kind}
+ const nextChords={};for(const [key,chord] of Object.entries(chordChanges)){const c=Number(key);if(c>=start&&c<=end)continue;nextChords[c>end?c-count:c]=chord}
+ notes=nextNotes;chordChanges=nextChords;const nextAcc={};for(const [key,val] of Object.entries(accompaniment)){const c=Number(key);if(c<start)nextAcc[c]=val;else if(c>end)nextAcc[c-count]=val}accompaniment=nextAcc;arrangementHints.clear();invalidateChordCache();cols-=count;
+ playPosition=Math.max(0,Math.min(cols-1,playPosition>end?playPosition-count:playPosition>=start?start:playPosition));scheduledColumn=Math.floor(playPosition)-1;
+ selection=null;hintRegion=null;regionHints=false;render();persistPresets();statusMsg(count+'개 열을 삭제하고 뒤쪽 열을 당겼습니다.');
+}
+$('timeline').addEventListener('input',e=>{pause();seek(Number(e.target.value))});
+$('playFromView').addEventListener('click',()=>{pause();const board=$('board'),heads=$('grid').querySelectorAll('.chord-cell');let c=0;while(c<heads.length-1&&heads[c+1].offsetLeft<board.scrollLeft+90)c++;seek(c);$('play').click()});
+$('menu').addEventListener('click',e=>{const a=e.target.dataset.action;if(!a)return;hideMenu();if(a==='copy')copySel();if(a==='cut')cutSel();if(a==='paste')pasteAt(pasteColumn??range()?.c0??0);if(a==='delete')clearSel();if(a==='clear'){selection=null;updateSelectionOverlay()}if(a==='insertColumn')editColumn(pasteColumn??range()?.c0??0,1);if(a==='removeColumn')editColumn(pasteColumn??range()?.c0??0,-1);if(a==='removeSelectedColumns')deleteSelectedColumns();if(a==='hint'){hintRegion=range()?{...range()}:null;showHints=true;regionHints=!!hintRegion;$('hints').textContent='화음 추천 ON';refreshHintsFast()}});
+$('undo').onclick=undo;$('redo').onclick=redo;
+document.addEventListener('keydown',e=>{if(e.key==='F10'){e.preventDefault();toggleFocus();return}if(['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName))return;const k=e.key.toLowerCase();if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();e.shiftKey?redo():undo()}else if((e.ctrlKey||e.metaKey)&&k==='y'){e.preventDefault();redo()}else if((e.ctrlKey||e.metaKey)&&k==='c'&&range()){e.preventDefault();copySel()}else if((e.ctrlKey||e.metaKey)&&k==='v'&&clipboard){e.preventDefault();pasteAt(pasteColumn??range()?.c0??Math.floor(playPosition))}else if((e.ctrlKey||e.metaKey)&&k==='x'&&range()){e.preventDefault();cutSel()}else if(e.key==='Delete'&&range()){e.preventDefault();clearSel()}else if(e.key==='Escape'){$('chordPanel').style.display='none';selection=null;hideMenu();updateSelectionOverlay()}});
+let previousMeter='4/4';
+function ensureMeterOption(value){const sel=$('meter');for(const opt of [...sel.options])if(opt.dataset.custom==='true')opt.remove();if(![...sel.options].some(o=>o.value===value)){const opt=document.createElement('option');opt.value=value;opt.textContent=value;opt.dataset.custom='true';sel.insertBefore(opt,sel.querySelector('[value="custom"]'));}}
+function openCustomMeter(){const match=previousMeter.match(/^(\d+)\/(\d+)$/);if(match){$('meterNumerator').value=match[1];$('meterDenominator').value=match[2]}$('customMeterPanel').hidden=false;$('settingsPanel').hidden=true;$('presetPanel').hidden=true}
+$('meterApply').onclick=()=>{const n=Number($('meterNumerator').value),d=Number($('meterDenominator').value);if(!Number.isInteger(n)||n<1||n>32||![1,2,4,8,16,32].includes(d)){alert('분자는 1~32의 정수, 분모는 음표 단위 중에서 선택해 주세요.');return}const value=n+'/'+d;ensureMeterOption(value);$('meter').value=value;previousMeter=value;$('customMeterPanel').hidden=true;if(!Object.keys(notes).length&&!Object.keys(chordChanges).length)cols=defaultColumns();render();queuePresetSave()};
+$('meterCancel').onclick=()=>{$('meter').value=previousMeter;$('customMeterPanel').hidden=true};
+$('meter').addEventListener('change',()=>{if($('meter').value!=='custom')previousMeter=$('meter').value});
+function togglePanel(id){for(const key of ['settingsPanel','presetPanel','customMeterPanel'])if(key!==id)$(key).hidden=true;$(id).hidden=!$(id).hidden;$('settingsToggle').setAttribute('aria-expanded',String(!$('settingsPanel').hidden))}
+$('settingsToggle').onclick=()=>togglePanel('settingsPanel');$('presetManage').onclick=()=>togglePanel('presetPanel');
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('.toolbar-popover')&&!e.target.closest('#settingsToggle')&&!e.target.closest('#presetManage')&&!e.target.closest('#meter')){for(const id of ['settingsPanel','presetPanel'])$(id).hidden=true}});
+$('mode').onclick=()=>{mode=mode==='melody'?'harmony':'melody';$('mode').textContent=mode==='melody'?'원음 입력':'화음 입력';$('mode').classList.toggle('active',mode==='melody')};$('hints').onclick=()=>{showHints=!showHints;if(!showHints){regionHints=false;hintRegion=null;}$('hints').textContent='화음 추천 '+(showHints?'ON':'OFF');$('hints').classList.toggle('active',showHints);$('hintLegend').style.display=showHints?'inline':'none';refreshHintsFast()};$('play').onclick=playback;$('stop').onclick=reset;$('add').onclick=()=>{cols+=Math.max(1,Math.round(barSize()));render();statusMsg('1마디를 추가했습니다.')};$('meter').onchange=()=>{if($('meter').value==='custom'){openCustomMeter();return;}if(!Object.keys(notes).length&&Object.keys(chordChanges).length===0)cols=defaultColumns();render()};$('pickup').onchange=()=>{const n=pickupSize(),bs=barSize();if(n>=bs&&n>0){statusMsg('못갖춘마디는 정규 마디보다 짧아야 합니다.');$('pickup').value=Math.max(0,Math.ceil(bs)-1)}if(!Object.keys(notes).length&&Object.keys(chordChanges).length===0)cols=defaultColumns();render()};function updateTempo(){const marks={'2':'𝅗𝅥','2d':'𝅗𝅥.','4':'♩','4d':'♩.','8':'♪','8d':'♪.','16':'♬'};$('tempoPreview').textContent=(marks[$('beat').value]||'♩')+' = '+($('bpm').value||'100')};$('beat').addEventListener('change',updateTempo);$('bpm').addEventListener('input',updateTempo);function data(){return{version:"1.9.0",accompaniment,chordChanges,pickup:pickupSize(),beat:$('beat').value,pitchLayoutVersion:1,title:$('title').value,bpm:$('bpm').value,meter:$('meter').value,unit:$('unit').value,cols,notes,korean}}// Each preset is an independent score. Switching snapshots the current score first.
+const PRESET_KEY='musicbox-editor-presets-v180'; // Keep the v1.8.0 key for seamless upgrades
+let presets=[{id:'p1',name:'프리셋 1',score:null}],activePreset='p1';
+function snapshotPreset(){const p=presets.find(x=>x.id===activePreset);if(p)p.score=JSON.parse(JSON.stringify(data()))}
+function persistPresets(){snapshotPreset();try{localStorage.setItem(PRESET_KEY,JSON.stringify({presets,activePreset}))}catch(e){statusMsg('자동 저장 공간이 부족합니다: '+e.message)}}
+function drawPresetList(){const sel=$('presetSelect');sel.replaceChildren();for(const p of presets){const o=document.createElement('option');o.value=p.id;o.textContent=p.name;sel.append(o)}sel.value=activePreset}
+function switchPreset(id){if(id===activePreset)return;persistPresets();const next=presets.find(p=>p.id===id);if(!next)return;activePreset=id;if(next.score)apply(next.score);else apply({cols:defaultColumns(),notes:{},chordChanges:{},title:'새 악보',bpm:100,beat:'4',meter:'4/4',unit:'16',pitchLayoutVersion:1});drawPresetList();persistPresets();statusMsg(next.name+'(으)로 전환했습니다.')}
+$('presetSelect').addEventListener('change',e=>switchPreset(e.target.value));
+$('presetNew').onclick=()=>{
+ persistPresets();const choice=prompt('새 프리셋 만들기\n1 = 빈 악보\n2 = 현재 프리셋의 원음만 복사\n3 = 현재 프리셋 전체 복제','2');if(choice===null)return;if(!['1','2','3'].includes(choice.trim())){alert('1, 2, 3 중 하나를 입력해 주세요.');return}
+ const source=data(),kind=choice.trim(),name='프리셋 '+(Math.max(0,...presets.map(p=>Number(p.name.match(/^프리셋 (\d+)$/)?.[1])||0))+1);
+ const score=kind==='1'?{...source,notes:{},chordChanges:{}}:kind==='2'?{...source,notes:Object.fromEntries(Object.entries(source.notes).filter(([,n])=>n==='melody')),chordChanges:{}}:JSON.parse(JSON.stringify(source));
+ if(kind==='1')score.title='새 악보';const id='p'+Date.now()+'_'+Math.floor(Math.random()*10000);presets.push({id,name,score});activePreset=id;apply(score);drawPresetList();persistPresets();statusMsg(name+' 생성 완료');
+};
+$('presetRename').onclick=()=>{const p=presets.find(x=>x.id===activePreset);if(!p)return;const name=prompt('프리셋 이름',p.name);if(!name?.trim())return;p.name=name.trim().slice(0,45);drawPresetList();persistPresets()};
+$('presetDelete').onclick=()=>{if(presets.length===1){alert('프리셋은 최소 1개가 필요합니다.');return}const p=presets.find(x=>x.id===activePreset);if(!confirm(p.name+'을(를) 삭제할까요? 복구할 수 없습니다.'))return;presets=presets.filter(x=>x.id!==activePreset);activePreset=presets[0].id;apply(presets[0].score);drawPresetList();persistPresets()};
+$('save').onclick=()=>{persistPresets();localStorage.setItem('musicbox-editor-v1',JSON.stringify(data()));statusMsg('모든 편곡 프리셋을 브라우저에 저장했습니다.')};
+$('load').onclick=()=>{try{const raw=localStorage.getItem(PRESET_KEY);if(raw){const d=JSON.parse(raw);if(!Array.isArray(d.presets)||!d.presets.length)throw Error('프리셋 데이터 오류');presets=d.presets;activePreset=presets.some(p=>p.id===d.activePreset)?d.activePreset:presets[0].id;apply(presets.find(p=>p.id===activePreset).score);drawPresetList();statusMsg('편곡 프리셋을 불러왔습니다.');return}const d=JSON.parse(localStorage.getItem('musicbox-editor-v1'));if(!d){alert('저장된 악보가 없습니다.');return}apply(d);persistPresets()}catch(e){alert('불러오기 실패: '+e.message)}};
+function apply(d){reset();if(!d.pitchLayoutVersion&&Object.keys(d.notes||{}).length){if(!confirm('이 저장 파일은 이전 임시 음 배열로 작성되었습니다. v4의 실제 30음 배열에 같은 행 위치로 불러옵니다. 음높이가 달라질 수 있습니다. 계속할까요?'))return;}cols=d.cols||64;notes=d.notes||{};accompaniment=d.accompaniment||{};arrangementHints=new Set();chordChanges=d.chordChanges||{};invalidateChordCache();$('pickup').value=d.pickup||0;undoStack=[];redoStack=[];selection=null;regionHints=false;hintRegion=null;korean=d.korean??true;$('title').value=d.title||'새 악보';$('bpm').value=d.bpm||100;$('beat').value=d.beat||'4';ensureMeterOption(d.meter||'4/4');$('meter').value=d.meter||'4/4';previousMeter=$('meter').value;previousMeter=$('meter').value;$('unit').value=d.unit||'16';updateTempo();$('hintLegend').style.display=showHints?'inline':'none';render();if(!$("arrangePanel").hidden)renderAccompaniment()}$('closeChord').onclick=()=>{$('chordPanel').style.display='none'};$('clearChord').onclick=()=>{delete chordChanges[chordTarget];invalidateChordCache();$('chordPanel').style.display='none';refreshChordTimeline(chordTarget)};$('chordFilter').onchange=renderChordOptions;$('showAllChords').onclick=()=>{showAllChords=!showAllChords;renderChordOptions()};document.addEventListener('pointerdown',e=>{if(!e.target.closest('#chordPanel')&&!e.target.closest('.chord-cell'))$('chordPanel').style.display='none'});
+let presetSaveTimer=null;
+function queuePresetSave(){clearTimeout(presetSaveTimer);presetSaveTimer=setTimeout(()=>persistPresets(),350)}
+$('grid').addEventListener('click',queuePresetSave);$('menu').addEventListener('click',queuePresetSave);$('chordOptions').addEventListener('click',queuePresetSave);
+for(const id of ['title','bpm','beat','meter','pickup'])$(id).addEventListener('change',queuePresetSave);
+for(const id of ['undo','redo','add'])$(id).addEventListener('click',queuePresetSave);
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&['z','y','x','v'].includes(e.key.toLowerCase())||e.key==='Delete')queuePresetSave()});
+let zoomPercent=100;
+function setZoom(value,notify=false){
+ zoomPercent=Math.max(50,Math.min(200,Math.round(Number(value)/10)*10));
+ $('zoom').value=String(zoomPercent);fitGrid();
+ if(notify)statusMsg('악보 배율 '+zoomPercent+'%');
+}
+$('zoom').addEventListener('change',e=>setZoom(e.target.value));
+function fitGrid(){
+ const board=$('board'),grid=$('grid');if(!board.clientHeight)return;
+ // 100% is sized to fit 30 pitches in the current viewport; zoom changes both axes.
+ const base=Math.max(7,(board.clientHeight-2)/32);
+ const row=base*zoomPercent/100,width=row*32/27;
+ grid.style.setProperty('--cell-height',row+'px');grid.style.setProperty('--cell-width',width+'px');
+ grid.style.gridTemplateColumns=Math.max(30,row*76/27)+'px '+Array.from({length:cols},(_,c)=>(isBarStart(c)?width+Math.max(5,width*.28):width)+'px').join(' ');
+ grid.style.setProperty('--pitch-width',Math.max(30,row*76/27)+'px');requestAnimationFrame(updateSelectionOverlay);
+ grid.style.setProperty('--pitch-font',Math.max(6,Math.min(18,row*.43))+'px');
+ grid.style.setProperty('--head-font',Math.max(6,Math.min(16,row*.41))+'px');
+ grid.style.setProperty('--measure-font',Math.max(5,Math.min(12,row*.35))+'px');
+ if(grid.querySelector('.playhead'))drawPlayhead(false);updateTimeline();scheduleOverview();
+}
+let overviewFrame=0;
+function scheduleOverview(){if(overviewFrame)return;overviewFrame=requestAnimationFrame(()=>{overviewFrame=0;drawOverview()})}
+function drawOverview(){
+ const map=$('overviewMap'),canvas=$('overviewCanvas'),view=$('overviewViewport'),board=$('board');
+ if(!map||map.clientWidth<2||map.clientHeight<2||!$('app').classList.contains('focus'))return;
+ const w=map.clientWidth,h=map.clientHeight,dpr=Math.min(2,devicePixelRatio||1);
+ canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+ const ctx=canvas.getContext('2d');ctx.scale(dpr,dpr);ctx.clearRect(0,0,w,h);
+ const cw=w/cols,rh=h/30;
+ for(let r=0;r<30;r++){
+   ctx.fillStyle=([1,3,6,8,10].includes(pitches[r]%12))?'#f1f0f5':(r%2?'#fdfcff':'#f8f6fc');
+   ctx.fillRect(0,r*rh,w,rh);
+ }
+ for(let c=0;c<cols;c++)if(isBarStart(c)){
+   ctx.strokeStyle='#b8a6d1';ctx.lineWidth=c===0?1:1.2;
+   const bar=$('grid').querySelectorAll('.chord-cell')[c],timeline=Math.max(1,$('grid').scrollWidth-($('grid').querySelector('.pitch')?.offsetWidth||76));const bx=bar?((bar.offsetLeft-($('grid').querySelector('.pitch')?.offsetWidth||76))/timeline*w):c*cw;ctx.beginPath();ctx.moveTo(Math.round(bx)+.5,0);ctx.lineTo(Math.round(bx)+.5,h);ctx.stroke();
+ }
+ for(const [key,kind] of Object.entries(notes)){
+   const [r,c]=key.split(',').map(Number);if(r<0||r>=30||c<0||c>=cols)continue;
+   ctx.fillStyle=consecutiveNote(r,c)?'#ed5967':(kind==='melody'?'#80b8e8':'#f2b48d');
+   ctx.fillRect(c*cw+.5,r*rh+.15,Math.max(1,cw-1),Math.max(1,rh-.3));
+ }
+ const noteCell=$('grid').querySelector('.cell');const pitch=$('grid').querySelector('.pitch');
+ const cellW=noteCell?.offsetWidth||32,pitchW=pitch?.offsetWidth||76;
+ const visibleCols=Math.max(1,(board.clientWidth-pitchW)/cellW);
+ const start=Math.max(0,(board.scrollLeft)/cellW);
+ const gridEl=$('grid'),totalTimeline=Math.max(1,gridEl.scrollWidth-pitchW);const left=Math.max(0,board.scrollLeft/totalTimeline*w),width=Math.min(w-left,board.clientWidth/totalTimeline*w);
+ const rowH=gridRowHeight(),visibleRows=Math.max(1,(board.clientHeight-rowH*2)/rowH);
+ const top=Math.max(0,board.scrollTop/rowH)*(h/30);
+ const boxHeight=Math.min(h-top,visibleRows*(h/30));
+ view.style.left=left+'px';view.style.width=Math.max(3,width)+'px';
+ view.style.top=top+'px';view.style.height=Math.max(3,boxHeight)+'px';
+}
+function gridRowHeight(){return $('grid').querySelector('.cell')?.offsetHeight||27}
+const overviewMap=$('overviewMap');let overviewDragging=false,overviewOffsetX=0,overviewOffsetY=0;
+function overviewNavigate(clientX,clientY,keepOffset){
+ const rect=overviewMap.getBoundingClientRect(),v=$('overviewViewport'),board=$('board');
+ const cw=$('grid').querySelector('.cell')?.offsetWidth||32,rh=gridRowHeight();
+ const x=Math.max(0,Math.min(rect.width,clientX-rect.left));
+ const y=Math.max(0,Math.min(rect.height,clientY-rect.top));
+ const vw=v.offsetWidth,vh=v.offsetHeight;
+ const left=Math.max(0,Math.min(rect.width-vw,x-(keepOffset?overviewOffsetX:vw/2)));
+ const top=Math.max(0,Math.min(rect.height-vh,y-(keepOffset?overviewOffsetY:vh/2)));
+ board.scrollLeft=left/Math.max(1,rect.width)*Math.max(0,$('grid').scrollWidth-($('grid').querySelector('.pitch')?.offsetWidth||76));
+ board.scrollTop=top/Math.max(1,rect.height)*30*rh;
+ scheduleOverview();
+}
+overviewMap.addEventListener('pointerdown',e=>{
+ if(!$('app').classList.contains('focus'))return;
+ e.preventDefault();overviewDragging=true;
+ const rect=$('overviewViewport').getBoundingClientRect(),onView=e.target.closest('#overviewViewport');
+ overviewOffsetX=onView?e.clientX-rect.left:rect.width/2;
+ overviewOffsetY=onView?e.clientY-rect.top:rect.height/2;
+ overviewMap.setPointerCapture(e.pointerId);overviewNavigate(e.clientX,e.clientY,!!onView);
+});
+overviewMap.addEventListener('pointermove',e=>{if(overviewDragging)overviewNavigate(e.clientX,e.clientY,true)});
+overviewMap.addEventListener('pointerup',()=>overviewDragging=false);
+overviewMap.addEventListener('pointercancel',()=>overviewDragging=false);
+overviewMap.addEventListener('wheel',e=>{
+ e.preventDefault();const next=zoomPercent+(e.deltaY<0?10:-10);
+ if(next===zoomPercent)return;
+ const board=$('board'),map=overviewMap.getBoundingClientRect();
+ const focusX=Math.max(0,Math.min(1,(e.clientX-map.left)/map.width));
+ const focusY=Math.max(0,Math.min(1,(e.clientY-map.top)/map.height));
+ const oldW=board.scrollWidth,oldH=board.scrollHeight;
+ const anchorX=focusX*oldW,anchorY=focusY*oldH;
+ setZoom(next);
+ board.scrollLeft=Math.max(0,anchorX*(board.scrollWidth/Math.max(1,oldW))-board.clientWidth/2);
+ board.scrollTop=Math.max(0,anchorY*(board.scrollHeight/Math.max(1,oldH))-board.clientHeight/2);
+ scheduleOverview();
+},{passive:false});
+
+// The draggable separator changes only the two score panes, not the toolbar.
+const splitter=$('splitter');let resizingPane=false;
+function setEditHeight(clientY){
+  const board=$('board'),overview=$('overview');
+  const top=board.getBoundingClientRect().top;
+  const bottom=overview.getBoundingClientRect().bottom;
+  const available=Math.max(180,bottom-top-splitter.offsetHeight);
+  const h=Math.max(90,Math.min(available-80,clientY-top));
+  board.style.height=h+'px';
+  board.style.flex='none';
+  requestAnimationFrame(()=>{fitGrid();scheduleOverview()});
+}
+splitter.addEventListener('pointerdown',e=>{
+  if(!$('app').classList.contains('focus'))return;
+  resizingPane=true;splitter.setPointerCapture(e.pointerId);e.preventDefault();
+});
+splitter.addEventListener('pointermove',e=>{if(resizingPane)setEditHeight(e.clientY)});
+for(const type of ['pointerup','pointercancel'])splitter.addEventListener(type,()=>resizingPane=false);
+splitter.addEventListener('keydown',e=>{
+  if(!['ArrowUp','ArrowDown'].includes(e.key))return;
+  e.preventDefault();setEditHeight($('board').getBoundingClientRect().bottom+(e.key==='ArrowDown'?24:-24));
+});
+function restoreChordPanel(){const panel=$('chordPanel');if(!document.fullscreenElement&&panel.parentElement!==document.body)document.body.appendChild(panel)}
+async function toggleFocus(){const app=$('app'),next=!app.classList.contains('focus');app.classList.toggle('focus',next);if(next&&!$('board').style.height)$('board').style.height='';$('full').textContent=next?'⛶ 집중 모드 종료':'⛶ 집중 모드';if(next){try{if(app.requestFullscreen&&!document.fullscreenElement)await app.requestFullscreen()}catch(e){}}else if(document.fullscreenElement){try{await document.exitFullscreen()}catch(e){}}requestAnimationFrame(()=>{fitGrid();scheduleOverview()})}
+$('full').onclick=toggleFocus;document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&$('app').classList.contains('focus')){$('app').classList.remove('focus');$('full').textContent='⛶ 집중 모드'}restoreChordPanel();if(!document.fullscreenElement&&$('menu').parentElement!==document.body)document.body.appendChild($('menu'));hideMenu();requestAnimationFrame(fitGrid)});window.addEventListener('resize',()=>{fitGrid();drawPlayhead(false)});new ResizeObserver(()=>{fitGrid();scheduleOverview()}).observe($('board'));new ResizeObserver(()=>scheduleOverview()).observe($('overviewMap'));updateTempo();cols=defaultColumns();render();
+try{const stored=JSON.parse(localStorage.getItem(PRESET_KEY));if(stored&&Array.isArray(stored.presets)&&stored.presets.length){presets=stored.presets;activePreset=presets.some(p=>p.id===stored.activePreset)?stored.activePreset:presets[0].id;const p=presets.find(p=>p.id===activePreset);if(p.score)apply(p.score)}}catch(e){statusMsg('저장된 프리셋을 읽을 수 없습니다: '+e.message)}drawPresetList();
+
+// --- v1.9.1: original accompaniment and punch-strip rendering ---
+function shiftAccompaniment(at,direction){const next={};for(const [key,val] of Object.entries(accompaniment)){const c=Number(key);if(direction<0&&c===at)continue;next[c+(direction>0?(c>=at?1:0):(c>at?-1:0))]=val}accompaniment=next;arrangementHints.clear()}
+function renderAccompaniment(){
+ const row=$('arrangeRow');row.replaceChildren();const label=document.createElement('div');label.className='arrange-label';label.textContent='원곡 반주';row.append(label);
+ const frag=document.createDocumentFragment();for(let c=0;c<cols;c++){const input=document.createElement('input');input.dataset.c=c;input.value=accompaniment[c]||'';input.title=(c+1)+'번 칸 · 여러 음은 공백으로 구분';input.setAttribute('aria-label',(c+1)+'번 칸 원곡 반주');if(isBarStart(c))input.style.borderLeft='2px solid #9f8ab9';frag.append(input)}row.append(frag);syncArrangeScroll();
+}
+function syncArrangeScroll(){const board=$('board'),other=$('arrangeScroll');if(other.scrollLeft!==board.scrollLeft)other.scrollLeft=board.scrollLeft}
+$('board').addEventListener('scroll',()=>{if(!$('arrangePanel').hidden)syncArrangeScroll()},{passive:true});
+$('arrangeScroll').addEventListener('scroll',()=>{const board=$('board'),other=$('arrangeScroll');if(Math.abs(board.scrollLeft-other.scrollLeft)>2)board.scrollLeft=other.scrollLeft},{passive:true});
+$('arrangeRow').addEventListener('input',e=>{const c=e.target.dataset.c;if(c===undefined)return;const v=e.target.value.trim();if(v)accompaniment[c]=v;else delete accompaniment[c];arrangementHints.clear();queuePresetSave()});
+$('arrangeToggle').onclick=()=>{const panel=$('arrangePanel');panel.hidden=!panel.hidden;if(!panel.hidden)renderAccompaniment();$('arrangeToggle').classList.toggle('active',!panel.hidden)};
+$('arrangeClose').onclick=()=>{$('arrangePanel').hidden=true;$('arrangeToggle').classList.remove('active')};
+$('arrangeClear').onclick=()=>{if(!confirm('입력한 원곡 반주를 모두 지울까요?'))return;accompaniment={};arrangementHints.clear();renderAccompaniment();render();queuePresetSave()};
+function parseAccompaniment(value){const pcs={'도':0,'레':2,'미':4,'파':5,'솔':7,'라':9,'시':11};const out=[];
+ for(const raw of value.replaceAll(',',' ').replaceAll('，',' ').split(/\s+/).filter(Boolean)){
+  const match=raw.match(/^([+\-]?)(도|레|미|파|솔|라|시)([#♯b♭]?)(\d?)$/);if(!match)continue;
+  const pc=(pcs[match[2]]+(match[3]==='#'||match[3]==='♯'?1:match[3]==='b'||match[3]==='♭'?-1:0)+12)%12;
+  const octave=match[4]?Number(match[4]):4+(match[1]==='+'?1:match[1]==='-'?-1:0);out.push((octave+1)*12+pc);
+ }return out;
+}
+function melodyNear(c){for(let distance=0;distance<Math.max(12,Math.round(barSize()));distance++){for(const k of [c-distance,c+distance])if(k>=0&&k<cols)for(let r=0;r<30;r++)if(getNote(r,k)==='melody')return pitches[r]}return null}
+function arrangeOffline(){
+ arrangementHints.clear();let skipped=0,added=0;const last=lastNoteColumn();const entries=Object.entries(accompaniment).map(([c,v])=>[Number(c),parseAccompaniment(v)]).sort((a,b)=>a[0]-b[0]);
+ if(!entries.length){statusMsg('먼저 원곡 반주를 입력해 주세요.');return}
+ let prevPitch=null;
+ for(let i=0;i<entries.length;i++){
+  const [c,source]=entries[i];if(!source.length){skipped++;continue}if(c>=cols)continue;
+  const next=entries[i+1]?.[0]??Math.min(cols,c+Math.max(2,Math.round(barSize())));
+  const near=melodyNear(c);const candidates=[];
+  for(const sourceMidi of source)for(let r=0;r<30;r++){
+   const p=pitches[r];if(p%12!==sourceMidi%12)continue;
+   const distance=Math.abs(p-sourceMidi),melDistance=near===null?0:Math.abs(p-near);
+   const collision=getNote(r,c)?80:0;const adjacent=(getNote(r,c-1)||arrangementHints.has(r+','+(c-1)))?40:0;
+   const smooth=prevPitch===null?0:Math.abs(p-prevPitch)*.12;
+   candidates.push({r,p,score:distance*.8+Math.max(0,melDistance-18)*.5+collision+adjacent+smooth});
+  }
+  candidates.sort((a,b)=>a.score-b.score);
+  let chosen=0;const used=new Set();for(const candidate of candidates){if(chosen>=Math.min(2,source.length))break;if(used.has(candidate.p%12)||getNote(candidate.r,c)||arrangementHints.has(candidate.r+','+c))continue;
+   if(getNote(candidate.r,c-1)||arrangementHints.has(candidate.r+','+(c-1)))continue;
+   arrangementHints.add(candidate.r+','+c);used.add(candidate.p%12);prevPitch=candidate.p;chosen++;added++;
+  }
+  // Sustained accompaniment can become a quiet broken chord during a long gap.
+  if(next-c>=4&&source.length>=2&&c<=last){const at=c+Math.min(2,Math.floor((next-c)/2));const alt=candidates.find(x=>!used.has(x.p%12)&&!getNote(x.r,at)&&!getNote(x.r,at-1)&&!arrangementHints.has(x.r+','+at));if(alt){arrangementHints.add(alt.r+','+at);added++}}
+ }
+ render();statusMsg('규칙 기반 편곡 추천 '+added+'개 표시'+(skipped?' · 인식 못 한 입력 '+skipped+'칸':'')+'. 노란 점을 확인해 주세요.');
+}
+$('arrangeRun').onclick=arrangeOffline;
+$('arrangeApply').onclick=()=>{if(!arrangementHints.size){statusMsg('먼저 편곡 추천을 실행해 주세요.');return}checkpoint();let added=0;for(const key of arrangementHints){if(!notes[key]){notes[key]='harmony';added++}}arrangementHints.clear();render();queuePresetSave();statusMsg(added+'개 추천 화음을 악보에 적용했습니다.')};
+// Physical strip: note pitch lines are horizontal, grid lines alternate solid/dashed.
+const PAPER_X=76,PAPER_Y=49;
+const PAPER_MM_PX=(96/25.4)*1.14; // User-calibrated: old 114% is now 100%.
+let paperZoom=1;
+function paperMetrics(){return {col:4*PAPER_MM_PX*paperZoom,row:2*PAPER_MM_PX*paperZoom}}
+let paperCursor=0,paperSelectedRow=null,paperSelectedCol=null,paperFrameStart=0,paperFrameVisible=false;
+const PAPER_PROGRESS_KEY='musicBoxPaperProgress';
+const PAPER_FRAME_KEY='musicBoxPaperFrame_v1';
+function paperReadFrame(){try{const data=JSON.parse(localStorage.getItem(PAPER_FRAME_KEY)||'{}');const value=data[paperProgressKey()];return Number.isInteger(value)&&value>=0?value:null}catch(e){return null}}
+function paperSaveFrame(){try{const data=JSON.parse(localStorage.getItem(PAPER_FRAME_KEY)||'{}');data[paperProgressKey()]=paperFrameStart;localStorage.setItem(PAPER_FRAME_KEY,JSON.stringify(data))}catch(e){statusMsg('보조 틀 위치를 저장하지 못했습니다: '+e.message)}}
+const PAPER_OLD_PROGRESS_KEYS=['musicBoxPaperProgress_v196','musicBoxPaperProgress_v195'];
+function paperProgressKey(){return String(activePreset||'default')}
+function paperReadProgress(key){
+ try{const saved=JSON.parse(localStorage.getItem(key)||'{}');const value=saved[paperProgressKey()];return Number.isInteger(value)&&value>=0?value:-1}catch(e){return -1}
+}
+function paperGetProgress(){
+ let best=paperReadProgress(PAPER_PROGRESS_KEY);
+ for(const oldKey of PAPER_OLD_PROGRESS_KEYS)best=Math.max(best,paperReadProgress(oldKey));
+ if(best>=0&&paperReadProgress(PAPER_PROGRESS_KEY)<best){
+  try{const data=JSON.parse(localStorage.getItem(PAPER_PROGRESS_KEY)||'{}');data[paperProgressKey()]=best;localStorage.setItem(PAPER_PROGRESS_KEY,JSON.stringify(data))}catch(e){}
+ }
+ return best;
+}
+function paperSaveProgress(c){
+ try{const data=JSON.parse(localStorage.getItem(PAPER_PROGRESS_KEY)||'{}');data[paperProgressKey()]=c;localStorage.setItem(PAPER_PROGRESS_KEY,JSON.stringify(data))}
+ catch(e){statusMsg('진행 위치를 저장하지 못했습니다: '+e.message)}
+}
+function paperSetFrame(c){
+ // Every solid AND dashed line is a valid punch position; move one grid interval.
+ const maxStart=Math.max(0,cols-5);
+ paperFrameStart=Math.max(0,Math.min(maxStart,Math.round(c)));
+ paperSaveFrame();paperDraw();
+}
+function paperRevealColumn(c){const sc=$('paperScroll'),{col}=paperMetrics();sc.scrollLeft=Math.max(0,PAPER_X+c*col-sc.clientWidth*.45)}
+
+function paperDraw(){
+ const canvas=$('paperCanvas'),ctx=canvas.getContext('2d');if(!ctx)return;
+ const {col,row}=paperMetrics();
+ const w=PAPER_X+(cols-1)*col+55,h=PAPER_Y+29*row+40;
+ const dpr=Math.min(window.devicePixelRatio||1,2),cw=Math.round(w*dpr),ch=Math.round(h*dpr);if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch;canvas.style.width=w+'px';canvas.style.height=h+'px'}ctx.setTransform(dpr,0,0,dpr,0,0);
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);
+ // Background tint must be drawn BEFORE grid lines and punch dots.
+ const completed=paperGetProgress(),top=PAPER_Y-row*.65,bottom=PAPER_Y+29*row+row*.65;
+ if(completed>=0){const endX=PAPER_X+Math.min(completed,cols-1)*col;
+  ctx.fillStyle='#eaf2f6';ctx.fillRect(PAPER_X,top,Math.max(0,endX-PAPER_X+col/2),bottom-top);
+  ctx.strokeStyle='#7099ac';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(endX,bottom+2);ctx.lineTo(endX,bottom+13);ctx.stroke();
+  ctx.font='10px Arial';ctx.fillStyle='#507e93';ctx.textAlign='center';ctx.fillText('완료 '+(completed+1),endX,bottom+24);
+ }
+ ctx.font='bold 11px Arial';ctx.textAlign='right';ctx.textBaseline='middle';ctx.fillStyle='#272727';
+ for(let r=0;r<30;r++){const y=PAPER_Y+r*row;ctx.strokeStyle='#969696';ctx.lineWidth=.8;ctx.setLineDash([]);ctx.beginPath();ctx.moveTo(PAPER_X-4,y);ctx.lineTo(w-25,y);ctx.stroke();const pitch=pitches[r],name=namesEn[pitch%12],pc=name.includes('#')?'#':name;ctx.fillText(pc,PAPER_X-12,y)}
+ for(let c=0;c<cols;c++){const x=PAPER_X+c*col;ctx.strokeStyle=c%2===0?'#777':'#999';ctx.lineWidth=c%2===0?1:.75;ctx.setLineDash(c%2===0?[]:[4,5]);ctx.beginPath();ctx.moveTo(x,PAPER_Y);ctx.lineTo(x,PAPER_Y+29*row);ctx.stroke();if(c%2===0){ctx.setLineDash([]);ctx.fillStyle='#777';ctx.textAlign='center';ctx.font='10px Arial';ctx.fillText(String(c+1),x,36);ctx.textAlign='right';ctx.font='bold 11px Arial'}}
+ ctx.setLineDash([]);
+ const fx=PAPER_X+paperFrameStart*col,fw=4*col;
+ if(paperFrameVisible){
+  ctx.strokeStyle='#7099ac';ctx.lineWidth=2.8;ctx.strokeRect(fx,top,fw,bottom-top);
+  ctx.fillStyle='#7099ac';ctx.fillRect(fx,top-15,fw,12);ctx.font='10px Arial';ctx.textAlign='center';ctx.fillStyle='#fff';ctx.fillText('↔ 틀 이동',fx+fw/2,top-9);
+ }
+ for(const [key] of Object.entries(notes)){const [r,c]=key.split(',').map(Number);if(r<0||r>=30||c<0||c>=cols)continue;const x=PAPER_X+c*col,y=PAPER_Y+r*row;ctx.fillStyle='#262626';ctx.beginPath();ctx.arc(x,y,Math.max(2.3,2.8*paperZoom),0,Math.PI*2);ctx.fill()}
+ // Pitch labels on both vertical sides of the movable physical punch guide.
+ // Keep them horizontal, with a bare # for sharp rows as on the real strip.
+ const labelW=17,sideLeft=fx-labelW-2,sideRight=fx+fw+2;
+ // Transparent guide sides: retain the underlying pitch lines and punched dots.
+ if(paperFrameVisible)for(const sx of [sideLeft,sideRight]){
+  ctx.strokeStyle='rgba(112,153,172,.85)';ctx.lineWidth=.9;ctx.beginPath();
+  ctx.moveTo(sx===sideLeft?sx+labelW:sx,top);ctx.lineTo(sx===sideLeft?sx+labelW:sx,bottom);ctx.stroke();
+ }
+ ctx.font='bold 10px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
+ if(paperFrameVisible)for(let r=0;r<30;r++){
+  const name=namesEn[pitches[r]%12],label=name.includes('#')?'#':name;
+  const y=PAPER_Y+r*row;
+  if(paperSelectedRow===r){
+   ctx.fillStyle='rgba(112,153,172,.15)';ctx.fillRect(sideLeft,y-row/2,labelW,row);ctx.fillRect(sideRight,y-row/2,labelW,row);
+  }
+  // White lettering outline improves contrast without covering the score behind it.
+  ctx.lineWidth=3;ctx.lineJoin='round';ctx.strokeStyle='rgba(255,255,255,.95)';
+  ctx.strokeText(label,sideLeft+labelW/2,y);ctx.strokeText(label,sideRight+labelW/2,y);
+  ctx.fillStyle=paperSelectedRow===r?'#51495e':'#5b5266';
+  ctx.fillText(label,sideLeft+labelW/2,y);ctx.fillText(label,sideRight+labelW/2,y);
+ }
+ // Ten grid intervals are 40 mm on the physical strip.
+ ctx.setLineDash([]);ctx.strokeStyle='#7099ac';ctx.fillStyle='#7099ac';ctx.lineWidth=1;ctx.textAlign='center';ctx.font='11px Arial';
+ const rulerY=25,rulerEnd=PAPER_X+10*col;ctx.beginPath();ctx.moveTo(PAPER_X,rulerY);ctx.lineTo(rulerEnd,rulerY);ctx.moveTo(PAPER_X,rulerY-4);ctx.lineTo(PAPER_X,rulerY+4);ctx.moveTo(rulerEnd,rulerY-4);ctx.lineTo(rulerEnd,rulerY+4);ctx.stroke();ctx.fillText('40mm (10칸)',(PAPER_X+rulerEnd)/2,11);
+ // Highlight ALL punched notes in the active column; no full-height crosshair.
+ const activeRows=[];
+ for(let r=0;r<30;r++)if(notes[r+','+paperCursor])activeRows.push(r);
+ if(activeRows.length){
+  const x=PAPER_X+paperCursor*col;
+  ctx.strokeStyle='#507e93';ctx.lineWidth=2;ctx.setLineDash([]);
+  for(const r of activeRows){const y=PAPER_Y+r*row;
+   ctx.beginPath();ctx.moveTo(PAPER_X-3,y);ctx.lineTo(x,y);ctx.stroke();
+   ctx.beginPath();ctx.arc(x,y,Math.max(5,4.5*paperZoom),0,Math.PI*2);ctx.stroke();
+  }
+ }
+ $('paperInfo').textContent=(paperCursor+1)+' / '+cols+'칸 · 틀 '+(paperFrameStart+1)+'~'+Math.min(cols,paperFrameStart+5)+(' · 선택 음 '+activeRows.length+'개');paperDrawLabels();
+}
+function paperDrawLabels(){
+ const canvas=$('paperPitchLabels'),scroll=$('paperScroll'),{row}=paperMetrics();
+ const width=PAPER_X,height=Math.max(1,scroll.clientHeight);
+ const dpr=window.devicePixelRatio||1;
+ const cw=Math.round(width*dpr),ch=Math.round(height*dpr);if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch;canvas.style.width=width+'px';canvas.style.height=height+'px'}
+ const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,width,height);
+ // The label ruler is fixed horizontally, but follows vertical scrolling if needed.
+ ctx.save();ctx.translate(0,-scroll.scrollTop);
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,width,PAPER_Y+29*row+12);
+ for(let r=0;r<30;r++){
+  const y=PAPER_Y+r*row;
+  if(notes[r+','+paperCursor]){ctx.fillStyle='rgba(112,153,172,.18)';ctx.fillRect(0,y-row/2,width,row);ctx.fillStyle='#507e93'}else ctx.fillStyle='#272727';
+  ctx.strokeStyle=notes[r+','+paperCursor]?'#7099ac':'#969696';ctx.lineWidth=notes[r+','+paperCursor]?1.5:.8;
+  ctx.beginPath();ctx.moveTo(width-12,y);ctx.lineTo(width,y);ctx.stroke();
+  const name=namesEn[pitches[r]%12];ctx.font='bold 11px Arial';ctx.textAlign='right';ctx.textBaseline='middle';ctx.fillText(name.includes('#')?'#':name,width-17,y);
+ }
+ ctx.restore();
+}
+function paperSeek(c){paperCursor=Math.max(0,Math.min(cols-1,c));paperDraw()}
+$('paperOpen').onclick=()=>{const modal=$('paperModal');const host=document.fullscreenElement||document.body;if(modal.parentElement!==host)host.append(modal);modal.hidden=false;paperCursor=Math.min(cols-1,Math.floor(playPosition));paperSelectedRow=null;paperSelectedCol=null;paperFrameStart=Math.max(0,Math.min(Math.max(0,cols-5),paperGetProgress()+1));paperFrameVisible=false;$('paperToggleFrame').textContent='보조 틀 표시';paperDraw();$('paperScroll').scrollLeft=Math.max(0,PAPER_X+paperFrameStart*paperMetrics().col-$('paperScroll').clientWidth*.35)};
+$('paperToggleFrame').onclick=()=>{paperFrameVisible=!paperFrameVisible;if(paperFrameVisible){paperFrameStart=Math.max(0,Math.min(Math.max(0,cols-5),paperReadFrame()??(paperGetProgress()+1)));} $('paperToggleFrame').textContent=paperFrameVisible?'보조 틀 숨기기':'보조 틀 표시';paperDraw()};
+$('paperMarkDone').onclick=()=>{paperSaveProgress(paperCursor);paperDraw();statusMsg((paperCursor+1)+'번 칸까지 펀칭 완료로 저장했습니다.')};
+$('paperResume').onclick=()=>{const c=paperGetProgress();if(c<0){statusMsg('저장된 펀칭 완료 위치가 없습니다.');return}paperSeek(Math.min(cols-1,c+1));paperRevealColumn(c+1)};
+
+$('paperClose').onclick=()=>{$('paperModal').hidden=true};
+function paperStep(dir){
+ if(paperFrameVisible){paperSetFrame(paperFrameStart+dir);return}
+ for(let c=paperCursor+dir;c>=0&&c<cols;c+=dir){
+  for(let r=0;r<30;r++)if(notes[r+','+c]){paperSeek(c);return}
+ }
+ statusMsg('해당 방향에 더 이상 펀칭할 점이 없습니다.');
+}
+$('paperPrev').onclick=()=>paperStep(-1);$('paperNext').onclick=()=>paperStep(1);
+function paperSetZoom(percent){
+ const pct=Math.max(25,Math.min(400,Math.round(Number(percent)||100)));
+ paperZoom=pct/100;$('paperZoom').value=pct;$('paperZoomSlider').value=pct;
+ // Retain the viewport position when changing scale, without jumping to the selected column.
+ const scroller=$('paperScroll');const oldWidth=scroller.scrollWidth;const oldLeft=scroller.scrollLeft;
+ paperSeek(paperCursor);scroller.scrollLeft=oldWidth?oldLeft*(scroller.scrollWidth/oldWidth):oldLeft;
+}
+$('paperZoom').addEventListener('input',e=>{if(e.target.value!=='')paperSetZoom(e.target.value)});
+$('paperZoom').addEventListener('change',e=>paperSetZoom(e.target.value));
+$('paperZoomSlider').addEventListener('input',e=>paperSetZoom(e.target.value));
+$('paperCalibrate').addEventListener('click',()=>{
+ const measured=Number($('paperMeasured').value);
+ if(!Number.isFinite(measured)||measured<=0||measured>200){alert('화면의 40mm 눈금을 자로 측정한 길이(mm)를 입력해 주세요.');return}
+ const target=Math.round(paperZoom*100*40/measured);
+ if(target<25||target>400){alert('계산된 배율이 25~400% 범위를 벗어났어요. 측정값을 확인해 주세요.');return}
+ paperSetZoom(target);
+ statusMsg('화면 눈금 '+measured+'mm를 기준으로 '+target+'%로 보정했습니다. 실제 눈금을 다시 재서 확인해 주세요.');
+});
+$('paperScroll').addEventListener('wheel',e=>{if(e.ctrlKey||e.metaKey)return;const scroller=e.currentTarget;if(scroller.scrollWidth<=scroller.clientWidth)return;e.preventDefault();scroller.scrollLeft+=(Math.abs(e.deltaY)>Math.abs(e.deltaX)?e.deltaY:e.deltaX)},{passive:false});
+$('paperCanvas').addEventListener('click',e=>{if(paperSuppressClick){paperSuppressClick=false;return}
+ const {col,row}=paperMetrics(),rect=$('paperCanvas').getBoundingClientRect();
+ const px=e.clientX-rect.left,py=e.clientY-rect.top;
+ const c=Math.round((px-PAPER_X)/col),r=Math.round((py-PAPER_Y)/row);
+ if(c<0||c>=cols||r<0||r>=30)return;
+ // Select a row only when the click is on an existing punched dot.
+ const tolerance=Math.max(5,3.8*paperZoom);
+ if(notes[r+','+c]&&Math.hypot(px-(PAPER_X+c*col),py-(PAPER_Y+r*row))<=tolerance){paperSelectedRow=r;paperSelectedCol=c;paperSeek(c)}
+ else {paperSelectedRow=null;paperSelectedCol=null;paperSeek(c)}
+});
+let paperFrameDrag=null,paperDragRAF=0,paperPendingFrame=null,paperSuppressClick=false;
+$('paperCanvas').addEventListener('pointerdown',e=>{
+ const {col,row}=paperMetrics(),rect=e.currentTarget.getBoundingClientRect();
+ const x=e.clientX-rect.left,y=e.clientY-rect.top;
+ const fx=PAPER_X+paperFrameStart*col,top=PAPER_Y-row*.65;
+ if(paperFrameVisible&&x>=fx&&x<=fx+4*col&&y>=top-20&&y<=top+4){
+  paperFrameDrag={clientX:e.clientX,start:paperFrameStart,pointerId:e.pointerId,moved:false};
+  e.currentTarget.setPointerCapture(e.pointerId);e.preventDefault();
+ }
+});
+$('paperCanvas').addEventListener('pointermove',e=>{
+ if(!paperFrameDrag||e.pointerId!==paperFrameDrag.pointerId)return;
+ const {col}=paperMetrics();const next=paperFrameDrag.start+Math.round((e.clientX-paperFrameDrag.clientX)/col);
+ paperPendingFrame=Math.max(0,Math.min(Math.max(0,cols-5),next));
+ if(paperPendingFrame!==paperFrameDrag.start)paperFrameDrag.moved=true;
+ if(!paperDragRAF)paperDragRAF=requestAnimationFrame(()=>{
+  paperDragRAF=0;
+  if(paperPendingFrame!==null&&paperPendingFrame!==paperFrameStart){paperFrameStart=paperPendingFrame;paperDraw()}
+ });
+});
+function paperEndDrag(){if(!paperFrameDrag)return;paperSuppressClick=paperFrameDrag.moved;paperFrameDrag=null;
+ if(paperDragRAF){cancelAnimationFrame(paperDragRAF);paperDragRAF=0}
+ if(paperPendingFrame!==null&&paperPendingFrame!==paperFrameStart){paperFrameStart=paperPendingFrame;paperDraw()}
+ paperPendingFrame=null;paperSaveFrame();
+}
+$('paperCanvas').addEventListener('pointerup',paperEndDrag);
+$('paperCanvas').addEventListener('pointercancel',paperEndDrag);
+$('paperScroll').addEventListener('scroll',()=>{if(paperLabelRAF)return;paperLabelRAF=requestAnimationFrame(()=>{paperLabelRAF=0;paperDrawLabels()})},{passive:true});
+window.addEventListener('resize',()=>{if(!$('paperModal').hidden)paperDrawLabels()});
+document.addEventListener('keydown',e=>{if($('paperModal').hidden)return;if(e.key==='Escape'){$('paperModal').hidden=true;return}if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();paperSeek(paperCursor+(e.key==='ArrowRight'?1:-1))}});
+
+</script></body></html>
