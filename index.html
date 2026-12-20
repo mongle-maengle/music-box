@@ -188,7 +188,7 @@ button,input,select,textarea{font-family:inherit;-webkit-text-stroke:.22px curre
 .grid,.grid *{-webkit-text-stroke:0}.grid .pitch,.grid .head,.grid .corner{font-family:system-ui,'Malgun Gothic',sans-serif}
 @media(max-height:650px){#sidePanel nav button{font-size:14px}#sidePanel header{font-size:16px}}
 </style></head><body><div class="app" id="app"><div class="toolbar compact-toolbar">
-<div class="toolbar-primary"><h1 class="brand"><small>v1.12.0c</small><b>music box</b><span>mongle maengle</span></h1>
+<div class="toolbar-primary"><h1 class="brand"><small>v1.12.0</small><b>music box</b><span>mongle maengle</span></h1>
 <select aria-label="편곡 프리셋" id="presetSelect"></select><button id="presetManage" title="프리셋 관리">⋯</button>
 <button class="active" id="mode" title="원음과 화음 입력 전환">원음 입력</button><button hidden="" id="play">▶ 재생</button><button hidden="" id="stop">⏮ 처음으로</button>
 <button id="undo" title="실행 취소">↶</button><button id="redo" title="다시 실행">↷</button>
@@ -1043,7 +1043,7 @@ document.addEventListener('keydown',e=>{if($('paperModal').hidden||document.quer
 
 const FILE_FORMAT='mongle-maengle-music-box';
 let pendingImport=null;
-function fileRecord(){return {format:FILE_FORMAT,formatVersion:1,editorVersion:'1.12.0c',score:JSON.parse(JSON.stringify(data())),paper:{progress:paperGetProgress(),frame:paperReadFrame()},presetName:presets.find(p=>p.id===activePreset)?.name||''}}
+function fileRecord(){return {format:FILE_FORMAT,formatVersion:1,editorVersion:'1.12.0',score:JSON.parse(JSON.stringify(data())),paper:{progress:paperGetProgress(),frame:paperReadFrame()},presetName:presets.find(p=>p.id===activePreset)?.name||''}}
 function validateFile(d){
  const fail=(field)=>{throw Error('악보 데이터 확인 필요: '+field)};
  const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
@@ -1159,10 +1159,10 @@ if(location.protocol==='file:'){tabState='local'}else if(navigator.locks&&typeof
 for(const type of ['keydown','keyup','pointerdown','pointerup','click','contextmenu','drop','input','change'])window.addEventListener(type,e=>{if(!['owner','local'].includes(tabState)&&!e.target.closest?.('#tabGate')){e.preventDefault();e.stopImmediatePropagation()}},true);
 </script>
 <style>
-/* v1.12.0c: independent focus split, scaled notes, beat lines and panel navigation */
+/* v1.12.0: independent focus split, scaled notes, beat lines and panel navigation */
 #grid .cell .dot{width:calc(var(--cell-height,27px)*0.52);height:calc(var(--cell-height,27px)*0.52)}
 #grid .cell .hint,#grid .cell .hint-basic,#grid .cell .hint-expanded,#grid .cell .hint-both{width:calc(var(--cell-height,27px)*0.34);height:calc(var(--cell-height,27px)*0.34)}
-#grid .cell.beat-line,#grid .chord-cell.beat-line{border-left:2px solid #d8cee5}
+#grid .cell.beat-line,#grid .chord-cell.beat-line{border-left:2px solid #e4dded}
 .focus #workArea.focusSplitSized .board{height:auto;flex:var(--focus-board-weight,.8) 1 0!important;min-height:90px}
 .focus #workArea.focusSplitSized .overview{flex:var(--focus-overview-weight,.2) 1 0!important;min-height:80px}
 #sidePanel>header,#sidePanel>nav,#sidePanel>footer{flex:none}
